@@ -54,6 +54,40 @@ This gem currently sends the following deploy details to record a deploy. Each d
 * `ENV["SHIPYRD_HOST"]`,
 * Commit message - The first 90 characters of your commit message `git show -s --format=%s`.
 
+## Locking a destination
+
+`lock` and `unlock` change a destination's lock as a Shipyrd user. They need that
+user's **API token**, not an application's `SHIPYRD_API_KEY`, because the lock is
+attributed to the person.
+
+```ruby
+client = Shipyrd::Client.new(host: "https://api.shipyrd.io", api_key: user_api_token)
+
+client.lock(application: "shipyrd-web", destination: "production")
+client.unlock(application: "shipyrd-web", destination: "production")
+```
+
+* `application` is the application's slug.
+* `destination` is the destination's name. `nil` or `""` mean the destination with
+  a blank name.
+* `organization_id` is only needed when the slug exists in more than one of your
+  organizations.
+
+Both return the destination's state as a Hash. Locking your own lock again, or
+unlocking a destination that isn't locked, changes nothing. Unlike `trigger`, they
+raise on failure, and every error is a `Shipyrd::Client::Error`:
+
+| Error | When |
+| --- | --- |
+| `LockHeld` | Someone else holds the lock. `#locked_by` and `#locked_at` say who and since when. Nothing changed. |
+| `NotFound` | No such application or destination. `#code` says which; `#destinations` lists the real ones. |
+| `AmbiguousApplication` | The slug is in several of your organizations. `#organizations` lists them; pass `organization_id`. |
+| `SubscriptionRequired` | The application's organization has no active subscription. `#billing_url` links to checkout. |
+| `Unauthorized` | Missing, unknown, or an application token. |
+| `RateLimited` | Too many requests. |
+| `Unavailable` | A 5xx, a timeout, or no connection. |
+| `UnexpectedResponse` | Anything else. |
+
 ## Development
 
 After checking out the repo, run `bin/setup` to install dependencies. Then, run `bin/test` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.

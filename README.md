@@ -82,7 +82,6 @@ raise on failure, and every error is a `Shipyrd::Client::Error`:
 | `LockHeld` | Someone else holds the lock. `#locked_by` and `#locked_at` say who and since when. Nothing changed. |
 | `NotFound` | No such application or destination. `#code` says which; `#destinations` lists the real ones. |
 | `AmbiguousApplication` | The slug is in several of your organizations. `#organizations` lists them; pass `organization_id`. |
-| `SubscriptionRequired` | The application's organization has no active subscription. `#billing_url` links to checkout. |
 | `Unauthorized` | Missing, unknown, or an application token. |
 | `RateLimited` | Too many requests. |
 | `Unavailable` | A 5xx, a timeout, or no connection. |

@@ -66,10 +66,9 @@ class TestShipyrdLock < Minitest::Test
       assert_requested stub
     end
 
-    it "talks plain http to an http host, for local development" do
-      client = Shipyrd::Client.new(host: "http://localhost:3000", api_key: "user-token")
-      stub = stub_request(:put, "http://localhost:3000/api/applications/shipyrd-web/destinations/production/lock")
-        .to_return(status: 200, body: "{}")
+    it "always uses https, adding it to a bare host" do
+      client = Shipyrd::Client.new(host: "api.shipyrd.test", api_key: "user-token")
+      stub = stub_request(:put, LOCK_URL).to_return(status: 200, body: "{}")
 
       client.lock(application: "shipyrd-web", destination: "production")
       assert_requested stub
@@ -114,16 +113,10 @@ class TestShipyrdLock < Minitest::Test
       assert_equal ["staging"], error.destinations
     end
 
-    it "no subscription carries the billing URL" do
-      stub_request(:put, LOCK_URL).to_return(status: 402, body: {"billing_url" => "https://app.shipyrd.io/billing/checkout"}.to_json)
-
-      error = assert_raises(Shipyrd::Client::SubscriptionRequired) { @client.lock(application: "shipyrd-web", destination: "production") }
-      assert_equal "https://app.shipyrd.io/billing/checkout", error.billing_url
-    end
-
     it "maps the remaining statuses" do
       {
         401 => Shipyrd::Client::Unauthorized,
+        402 => Shipyrd::Client::UnexpectedResponse,
         429 => Shipyrd::Client::RateLimited,
         503 => Shipyrd::Client::Unavailable,
         418 => Shipyrd::Client::UnexpectedResponse

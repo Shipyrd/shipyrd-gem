@@ -46,11 +46,6 @@ class Shipyrd::Client
   # user's API token, because the lock is attributed to that user.
   class Unauthorized < Error; end
 
-  # 402: the application's organization has no active subscription.
-  class SubscriptionRequired < Error
-    def billing_url = body["billing_url"]
-  end
-
   # 404: no such application, or no such destination on it. #code says which;
   # #destinations lists the application's destinations when it was the latter.
   class NotFound < Error
@@ -120,7 +115,7 @@ class Shipyrd::Client
     http.read_timeout = 5
     http.write_timeout = 5
     http.open_timeout = 5
-    http.use_ssl = uri.scheme == "https"
+    http.use_ssl = true
     request = Net::HTTP::Post.new(uri.request_uri, headers)
     request.body = details.to_json
 
@@ -157,13 +152,13 @@ class Shipyrd::Client
   #
   # Locking your own lock again is a no-op. Someone else's lock raises LockHeld.
   def lock(application:, destination: nil, organization_id: nil)
-    change_lock(Net::HTTP::Put, application, destination, organization_id)
+    change_lock(:put, application, destination, organization_id)
   end
 
   # Unlocks a destination the user locked. A destination that is not locked is a
   # no-op; someone else's lock raises LockHeld.
   def unlock(application:, destination: nil, organization_id: nil)
-    change_lock(Net::HTTP::Delete, application, destination, organization_id)
+    change_lock(:delete, application, destination, organization_id)
   end
 
   def env
@@ -208,34 +203,32 @@ class Shipyrd::Client
 
   def parse_host(host)
     return "https://hooks.shipyrd.io" if host.nil?
-    return host if host.start_with?("https://", "http://")
+    return host if host.start_with?("https")
 
     "https://#{host}"
   end
 
   private
 
-  def change_lock(request_class, application, destination, organization_id)
+  def change_lock(method, application, destination, organization_id)
     raise ArgumentError, "an API key is required to lock or unlock" unless api_key
 
     uri = URI("#{host}/api/applications/#{escape(application)}/destinations/#{escape(destination_segment(destination))}/lock")
     uri.query = URI.encode_www_form(organization_id: organization_id) if organization_id
 
-    request = request_class.new(uri.request_uri, {
-      "Accept" => "application/json",
-      "Authorization" => "Bearer #{api_key}"
-    })
-
-    read(perform(uri, request))
+    read(perform(method, uri))
   end
 
-  def perform(uri, request)
+  def perform(method, uri)
     http = Net::HTTP.new(uri.host, uri.port)
-    http.use_ssl = uri.scheme == "https"
+    http.use_ssl = true
     http.open_timeout = 5
     http.read_timeout = 5
     http.write_timeout = 5
-    http.request(request)
+    http.send_request(method.to_s.upcase, uri.request_uri, nil, {
+      "Accept" => "application/json",
+      "Authorization" => "Bearer #{api_key}"
+    })
   rescue *NETWORK_ERRORS => e
     raise Unavailable.new("Shipyrd could not be reached: #{e.class}")
   end
@@ -250,7 +243,6 @@ class Shipyrd::Client
 
       raise UnexpectedResponse.new("Shipyrd responded #{status} without a JSON object", status: status)
     when 401 then raise Unauthorized.new(status: status, body: body)
-    when 402 then raise SubscriptionRequired.new(status: status, body: body)
     when 404 then raise NotFound.new(status: status, body: body)
     when 409 then raise LockHeld.new(status: status, body: body)
     when 422

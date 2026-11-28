@@ -95,6 +95,22 @@ rescuing the general error still catches them. `Shipyrd::Client#request` is the
 same request for any other API endpoint. The helpers delegate to
 `Shipyrd::Destination`, which you can also use directly.
 
+## Applications and destinations
+
+```ruby
+client.applications
+# => [{"slug" => "shipyrd-web", "organization" => {"id", "name"}, "destination_states" => [...]}, ...]
+client.applications(organization_id: 7)
+
+client.destination("production", application: "shipyrd-web")
+# => {"name", "locked", "locked_by", "locked_at", "branch", "on_deck_url", "latest_deploy" => {...}, ...}
+```
+
+`applications` lists every application in your organizations, or in one with
+`organization_id`, each with its destinations' lock state and latest deploy.
+`destination` takes the same arguments as `lock_destination` and raises the same
+`Shipyrd::Destination::NotFound` and `AmbiguousApplication`.
+
 ## Who a token belongs to
 
 ```ruby

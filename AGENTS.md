@@ -45,8 +45,11 @@ Note that `bin/test` runs the `test` task, not `default`, so it does **not** lin
 
 ### What GitHub Actions runs
 
-`.github/workflows/main.yml` is a single step that runs `bin/ci`, across a matrix
-of Ruby 3.3, 3.4 and 4.0, so the workflow cannot drift from the local suite.
+`.github/workflows/main.yml` runs one job per Ruby — 3.3, 3.4 and 4.0 — with a
+named step per check, mirroring `bin/ci`. The two are kept in step by hand: a check
+added to `bin/ci` belongs in the workflow too. Each check carries
+`if: ${{ !cancelled() }}`, so a run reports every failure rather than stopping at
+the first.
 
 Two steps behave differently on a runner:
 
@@ -78,6 +81,18 @@ notice pointing at `cover`, so do not "fix" it in the other direction.
 
 There is no archspec here, unlike the Rails apps: `lib/shipyrd` is flat, with no
 layers to assert.
+
+`Style/FrozenStringLiteralComment` is off, matching the other repos: on Ruby 4 the
+magic comment is not required.
+
+## Comments
+
+Add a comment only when it is absolutely necessary. Prefer making the code
+self-explanatory, and let the tests be the reference for how something behaves —
+a test states the intent and fails when the intent is broken, which no comment
+does. Comments and code both have to be changed when behaviour changes, so a
+comment that restates the code is a second thing to maintain and a second thing
+to get out of date.
 
 ## Layout
 

@@ -1,12 +1,4 @@
 #!/bin/bash -e
-# Run using bin/ci
-#
-# The definition of green for this repo. `.github/workflows/main.yml` runs this
-# very script, so the workflow cannot drift from what runs on a laptop.
-#
-# A plain shell script, not Rails' ActiveSupport::ContinuousIntegration: this is a
-# gem, and taking activesupport as a development dependency just to print step
-# banners is not worth it.
 
 echo "==> Style: Ruby"
 bundle exec rubocop
@@ -14,25 +6,14 @@ bundle exec rubocop
 echo "==> Tests"
 bundle exec rake test
 
-# Must follow the tests: they write the coverage/coverage.json it reads.
-#
-# Guarded on `.git` being a directory: undercover reads the repo through rugged,
-# which resolves the work tree as the parent of its --git-dir. In a linked worktree
-# `.git` is a file pointing elsewhere, that assumption breaks, and rugged fails.
 echo "==> Coverage: Untested changes"
-#
-# Rakefile is excluded on top of undercover's defaults (which -x replaces, so they
-# are repeated): SimpleCov starts inside test_helper, long after rake has loaded
-# the Rakefile, so its blocks can never be recorded as covered.
 if [ -d .git ]; then
   bundle exec undercover --simplecov coverage/coverage.json \
     -x 'test/*,spec/*,db/*,config/*,*_test.rb,*_spec.rb,vendor/*,Rakefile'
 else
-  echo "Skipped: undercover cannot read a linked worktree (.git is a file, not a directory)."
+  echo "Skipped: undercover cannot read a linked worktree."
 fi
 
-# `gh signoff` needs a gh extension the GitHub Actions runner does not have, and a
-# workflow already reports its own conclusion, so it only runs locally.
 if [ -z "${GITHUB_ACTIONS:-}" ]; then
   echo "==> Signoff"
   gh signoff

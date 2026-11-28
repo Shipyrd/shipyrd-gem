@@ -32,13 +32,16 @@ jobs:
         ruby-version: ${{ matrix.ruby }}
         bundler-cache: true
 
-    # One step on purpose. The suite is defined in bin/ci, so this workflow cannot
-    # drift from what runs on a laptop — which is the run that matters, because it
-    # gets there first.
-    #
-    # `gh signoff` skips itself here (the runner has no such gh extension, and a
-    # workflow already reports its own conclusion), and undercover reports nothing,
-    # because with no --compare ref it diffs the working tree and a fresh checkout
-    # is clean.
-    - name: bin/ci
-      run: bin/ci
+    - name: "Style: Ruby"
+      if: ${{ !cancelled() }}
+      run: bundle exec rubocop
+
+    - name: Tests
+      if: ${{ !cancelled() }}
+      run: bin/test
+
+    - name: "Coverage: Untested changes"
+      if: ${{ !cancelled() }}
+      run: |
+        bundle exec undercover --simplecov coverage/coverage.json \
+          -x 'test/*,spec/*,db/*,config/*,*_test.rb,*_spec.rb,vendor/*,Rakefile'

@@ -71,7 +71,6 @@ class TestShipyrdClient < Minitest::Test
 
         client = Shipyrd::Client.new
 
-        # `gh config get` raises rather than returning when there is no gh binary.
         client.stubs(:`).with("gh config get -h github.com username").raises(Errno::ENOENT)
 
         assert_equal "n", client.performer
@@ -179,13 +178,11 @@ class TestShipyrdClient < Minitest::Test
       it "does not trigger at all without a valid configuration" do
         Shipyrd.configure { |c| c.host = "localhost" }
 
-        # No api_key, so the client disables itself at construction.
         Shipyrd::Logger.any_instance.expects(:info).with("ENV['SHIPYRD_API_KEY'] is not configured, disabling")
 
         client = Shipyrd::Client.new
 
         assert_equal false, client.trigger("deploy")
-        # WebMock raises on any unstubbed request, so reaching the network fails here.
       end
 
       it "logs validation errors that are not a lock" do
@@ -207,9 +204,6 @@ class TestShipyrdClient < Minitest::Test
           body: {errors: errors}.to_json
         )
 
-        # Interpolated rather than spelled out: Hash#inspect gained spaces around
-        # `=>` in Ruby 3.4, and this gem supports 3.0 upwards, so a literal
-        # expectation passes on one CI Ruby and fails on another.
         Shipyrd::Logger.any_instance.expects(:info)
           .with("deploy trigger failed with errors => #{errors}")
 

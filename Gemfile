@@ -15,13 +15,9 @@ gem "minitest-silence"
 gem "mocha", "~> 3.1.0"
 gem "rake", "~> 13.0"
 
-# Lint. RuboCop directly — no omakase, no standard. There is no rubocop-rails
-# here: this is a plain gem, not a Rails app.
 gem "rubocop"
 gem "rubocop-performance"
 
-# Test coverage, and flagging methods changed without tests.
-# [https://github.com/grodowski/undercover]
 gem "simplecov"
 gem "undercover"
 

@@ -3,24 +3,18 @@ plugins:
 
 AllCops:
   NewCops: enable
-  # Offences only, so a clean run prints nothing.
   SuggestExtensions: false
-  # The gemspec supports back to 3.0.7, so the lint has to as well.
   TargetRubyVersion: 3.0
   Exclude:
     - "bin/**/*"
     - "vendor/**/*"
     - "tmp/**/*"
 
-# --- House style -------------------------------------------------------------
-# Matches the other Shipyrd repos, so code reads the same across them.
-
 Style/StringLiterals:
   EnforcedStyle: double_quotes
 Style/StringLiteralsInInterpolation:
   EnforcedStyle: double_quotes
 
-# `{key: value}`, not `{ key: value }`.
 Layout/SpaceInsideHashLiteralBraces:
   EnforcedStyle: no_space
 
@@ -29,15 +23,11 @@ Layout/ArgumentAlignment:
 Layout/MultilineMethodCallIndentation:
   EnforcedStyle: indented
 
-# --- Disabled ----------------------------------------------------------------
-
-# Length and complexity are reviewed by people, not counted.
 Layout/LineLength:
   Enabled: false
 Metrics:
   Enabled: false
-
-# Top-of-class documentation comments are not the convention here; the comments
-# that matter explain why, and live where the surprise is.
 Style/Documentation:
+  Enabled: false
+Style/FrozenStringLiteralComment:
   Enabled: false

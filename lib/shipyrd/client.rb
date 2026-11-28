@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 module Shipyrd
   class Client
     attr_reader :host, :api_key, :logger, :valid_configuration

@@ -8,6 +8,7 @@ require "openssl"
 require "json"
 require "logger"
 require "shipyrd/client"
+require "shipyrd/destination"
 require "shipyrd/logger"
 
 module Shipyrd

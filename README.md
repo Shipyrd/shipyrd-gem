@@ -56,36 +56,43 @@ This gem currently sends the following deploy details to record a deploy. Each d
 
 ## Locking a destination
 
-`lock` and `unlock` change a destination's lock as a Shipyrd user. They need that
-user's **API token**, not an application's `SHIPYRD_API_KEY`, because the lock is
-attributed to the person.
+`Shipyrd::Destination` locks and unlocks a destination as a Shipyrd user. Its
+client needs that user's **API token**, not an application's `SHIPYRD_API_KEY`,
+because the lock is attributed to the person.
 
 ```ruby
 client = Shipyrd::Client.new(host: "https://api.shipyrd.io", api_key: user_api_token)
+destination = Shipyrd::Destination.new(application: "shipyrd-web", name: "production", client: client)
 
-client.lock(application: "shipyrd-web", destination: "production")
-client.unlock(application: "shipyrd-web", destination: "production")
+destination.lock
+destination.unlock
 ```
 
 * `application` is the application's slug.
-* `destination` is the destination's name. `nil` or `""` mean the destination with
-  a blank name.
+* `name` is the destination's name. `nil` or `""` mean the destination with a
+  blank name.
 * `organization_id` is only needed when the slug exists in more than one of your
   organizations.
 
 Both return the destination's state as a Hash. Locking your own lock again, or
-unlocking a destination that isn't locked, changes nothing. Unlike `trigger`, they
-raise on failure, and every error is a `Shipyrd::Client::Error`:
+unlocking a destination that isn't locked, changes nothing. Unlike `trigger`,
+they raise on failure, and every error is a `Shipyrd::Client::Error`, with
+`#status`, `#body` and `#code`:
 
 | Error | When |
 | --- | --- |
-| `LockHeld` | Someone else holds the lock. `#locked_by` and `#locked_at` say who and since when. Nothing changed. |
-| `NotFound` | No such application or destination. `#code` says which; `#destinations` lists the real ones. |
-| `AmbiguousApplication` | The slug is in several of your organizations. `#organizations` lists them; pass `organization_id`. |
-| `Unauthorized` | Missing, unknown, or an application token. |
-| `RateLimited` | Too many requests. |
-| `Unavailable` | A 5xx, a timeout, or no connection. |
-| `UnexpectedResponse` | Anything else. |
+| `Shipyrd::Destination::LockHeld` | Someone else holds the lock. `#locked_by` and `#locked_at` say who and since when. Nothing changed. |
+| `Shipyrd::Destination::NotFound` | No such application or destination. `#code` says which; `#destinations` lists the real ones. |
+| `Shipyrd::Destination::AmbiguousApplication` | The slug is in several of your organizations. `#organizations` lists them; pass `organization_id`. |
+| `Shipyrd::Client::Unauthorized` | Missing, unknown, or an application token. |
+| `Shipyrd::Client::RateLimited` | Too many requests. |
+| `Shipyrd::Client::Unavailable` | A 5xx, a timeout, or no connection. |
+| `Shipyrd::Client::UnexpectedResponse` | Anything else. |
+
+The first three are subclasses of `Shipyrd::Client::Conflict`,
+`Shipyrd::Client::NotFound` and `Shipyrd::Client::UnprocessableEntity`, so
+rescuing the general error still catches them. `Shipyrd::Client#request` is the
+same request for any other API endpoint.
 
 ## Development
 

@@ -29,9 +29,10 @@ class Shipyrd::Client
 
   class DestinationBlocked < StandardError; end
 
-  # Raised by #lock and #unlock. Unlike #trigger, which logs a failure so a deploy
-  # hook never breaks a deploy, these raise: the caller asked for a change and
-  # needs to know whether it happened.
+  # Raised by #request, so by everything built on it, like Shipyrd::Destination.
+  # Unlike #trigger, which logs a failure so a deploy hook never breaks a deploy,
+  # a request raises: the caller asked for something and needs to know whether it
+  # happened. #code is the API's machine-readable error code, when it sent one.
   class Error < StandardError
     attr_reader :status, :body
 
@@ -40,32 +41,20 @@ class Shipyrd::Client
       @body = body.is_a?(Hash) ? body : {}
       super(message || @body["error"] || "Shipyrd responded #{status}")
     end
+
+    def code = body["code"]
   end
 
-  # 401: the token is missing, unknown, or an application token. Locking needs a
-  # user's API token, because the lock is attributed to that user.
+  # 401: the token is missing, unknown, or not the kind this request needs.
   class Unauthorized < Error; end
 
-  # 404: no such application, or no such destination on it. #code says which;
-  # #destinations lists the application's destinations when it was the latter.
-  class NotFound < Error
-    def code = body["code"]
+  class NotFound < Error; end
 
-    def destinations = body["destinations"]
-  end
+  # 409
+  class Conflict < Error; end
 
-  # 409: someone else holds the lock. Nothing was changed.
-  class LockHeld < Error
-    def locked_by = body["locked_by"]
-
-    def locked_at = body["locked_at"]
-  end
-
-  # 422: the slug names an application in more than one of the user's
-  # organizations. Pass organization_id; #organizations lists the candidates.
-  class AmbiguousApplication < Error
-    def organizations = body["organizations"]
-  end
+  # 422
+  class UnprocessableEntity < Error; end
 
   class RateLimited < Error; end
 
@@ -140,25 +129,17 @@ class Shipyrd::Client
     logger.info "#{event} trigger failed with error => #{e}"
   end
 
-  # Locks a destination as the user whose API token this client holds, so other
-  # people cannot deploy it. Returns the destination's state as a Hash.
-  #
-  #   client = Shipyrd::Client.new(host: "https://api.shipyrd.io", api_key: user_token)
-  #   client.lock(application: "shipyrd-web", destination: "production")
-  #
-  # application is the application's slug. destination is its name; nil or ""
-  # mean the destination with a blank name. organization_id is only needed when
-  # the slug exists in more than one of the user's organizations.
-  #
-  # Locking your own lock again is a no-op. Someone else's lock raises LockHeld.
-  def lock(application:, destination: nil, organization_id: nil)
-    change_lock(:put, application, destination, organization_id)
-  end
+  # Sends one request to the Shipyrd API as the holder of api_key, always over
+  # https, and returns the JSON object it answers with. method is a symbol, such
+  # as :get, :put or :delete; path is the path from the host, already escaped.
+  # A failure raises one of the errors above.
+  def request(method, path, query: {})
+    raise ArgumentError, "an API key is required" unless api_key
 
-  # Unlocks a destination the user locked. A destination that is not locked is a
-  # no-op; someone else's lock raises LockHeld.
-  def unlock(application:, destination: nil, organization_id: nil)
-    change_lock(:delete, application, destination, organization_id)
+    uri = URI("#{host}#{path}")
+    uri.query = URI.encode_www_form(query) unless query.empty?
+
+    read(perform(method, uri))
   end
 
   def env
@@ -210,15 +191,6 @@ class Shipyrd::Client
 
   private
 
-  def change_lock(method, application, destination, organization_id)
-    raise ArgumentError, "an API key is required to lock or unlock" unless api_key
-
-    uri = URI("#{host}/api/applications/#{escape(application)}/destinations/#{escape(destination_segment(destination))}/lock")
-    uri.query = URI.encode_www_form(organization_id: organization_id) if organization_id
-
-    read(perform(method, uri))
-  end
-
   def perform(method, uri)
     http = Net::HTTP.new(uri.host, uri.port)
     http.use_ssl = true
@@ -244,11 +216,8 @@ class Shipyrd::Client
       raise UnexpectedResponse.new("Shipyrd responded #{status} without a JSON object", status: status)
     when 401 then raise Unauthorized.new(status: status, body: body)
     when 404 then raise NotFound.new(status: status, body: body)
-    when 409 then raise LockHeld.new(status: status, body: body)
-    when 422
-      raise AmbiguousApplication.new(status: status, body: body) if body.is_a?(Hash) && body["code"] == "ambiguous_application"
-
-      raise UnexpectedResponse.new(status: status, body: body)
+    when 409 then raise Conflict.new(status: status, body: body)
+    when 422 then raise UnprocessableEntity.new(status: status, body: body)
     when 429 then raise RateLimited.new(status: status, body: body)
     when 500..599 then raise Unavailable.new(status: status, body: body)
     else raise UnexpectedResponse.new(status: status, body: body)
@@ -261,16 +230,5 @@ class Shipyrd::Client
     JSON.parse(response.body)
   rescue JSON::ParserError
     nil
-  end
-
-  # The API names the blank destination "default".
-  def destination_segment(destination)
-    (destination.nil? || destination.to_s.empty?) ? "default" : destination.to_s
-  end
-
-  # Percent-encodes one path segment. Not URI.encode_www_form_component, which
-  # writes a space as "+", and that is a literal plus in a path.
-  def escape(segment)
-    segment.to_s.gsub(/[^a-zA-Z0-9_.~-]/) { |char| char.bytes.map { |byte| format("%%%02X", byte) }.join }
   end
 end

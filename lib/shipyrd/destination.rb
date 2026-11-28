@@ -44,16 +44,13 @@ class Shipyrd::Destination
     @client = client
   end
 
-  # The destination's state as a Hash: its lock, latest deploy, branch and
-  # on_deck_url. Raises NotFound or AmbiguousApplication as #lock does.
   def get
     translating_errors { client.request(:get, destination_path, query: query) }
   end
 
-  # Locks the destination as the client's user. Whether that also blocks other
-  # people's deploys depends on the destination's settings in Shipyrd. Returns
-  # the destination's state as a Hash. Your own lock again is a no-op; someone
-  # else's raises LockHeld.
+  # Locks the destination as the client's user, so nobody else can deploy it.
+  # Returns the destination's state as a Hash. Your own lock again is a no-op;
+  # someone else's raises LockHeld.
   def lock
     change_lock(:put, "lock")
   end

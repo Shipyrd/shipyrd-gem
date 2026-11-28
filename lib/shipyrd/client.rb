@@ -133,8 +133,6 @@ class Shipyrd::Client
   #
   #   client = Shipyrd::Client.new(host: "https://api.shipyrd.io", api_key: user_api_token)
   #   client.me
-  #   client.applications
-  #   client.destination("production", application: "shipyrd-web")
   #   client.lock_destination("production", application: "shipyrd-web")
   #   client.unlock_destination("production", application: "shipyrd-web")
 
@@ -143,14 +141,10 @@ class Shipyrd::Client
     Shipyrd::User.me(client: self)
   end
 
-  # Every application in the user's organizations, or in one with
-  # organization_id. See Shipyrd::Application.all.
   def applications(organization_id: nil)
     Shipyrd::Application.all(client: self, organization_id: organization_id)
   end
 
-  # One destination's state: its lock, latest deploy and what is on deck.
-  # Arguments as for #lock_destination. See Shipyrd::Destination#get.
   def destination(name, application:, organization_id: nil)
     destination_for(name, application, organization_id).get
   end
@@ -170,7 +164,7 @@ class Shipyrd::Client
   end
 
   # Sends one request to the Shipyrd API as the holder of api_key, always over
-  # https, and returns the JSON object or array it answers with. method is a symbol, such
+  # https, and returns the JSON object it answers with. method is a symbol, such
   # as :get, :put or :delete; path is the path from the host, already escaped.
   # A failure raises one of the errors above.
   def request(method, path, query: {})

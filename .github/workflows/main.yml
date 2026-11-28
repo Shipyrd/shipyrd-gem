@@ -27,21 +27,22 @@ jobs:
         persist-credentials: false
 
     - name: Set up Ruby
+      id: setup
       uses: ruby/setup-ruby@be3c7df29b3349ec6bcfc6b4792f1cf9f5237d18 # v1.343.0
       with:
         ruby-version: ${{ matrix.ruby }}
         bundler-cache: true
 
     - name: "Style: Ruby"
-      if: ${{ !cancelled() }}
+      if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
       run: bundle exec rubocop
 
     - name: Tests
-      if: ${{ !cancelled() }}
+      if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
       run: bin/test
 
     - name: "Coverage: Untested changes"
-      if: ${{ !cancelled() }}
+      if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
       run: |
         bundle exec undercover --simplecov coverage/coverage.json \
           -x 'test/*,spec/*,db/*,config/*,*_test.rb,*_spec.rb,vendor/*,Rakefile'

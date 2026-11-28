@@ -47,9 +47,8 @@ Note that `bin/test` runs the `test` task, not `default`, so it does **not** lin
 
 `.github/workflows/main.yml` runs one job per Ruby — 3.3, 3.4 and 4.0 — with a
 named step per check, mirroring `bin/ci`. The two are kept in step by hand: a check
-added to `bin/ci` belongs in the workflow too. Each check carries
-`if: ${{ !cancelled() }}`, so a run reports every failure rather than stopping at
-the first.
+added to `bin/ci` belongs in the workflow too. Checks stop at the first failure, which
+the 16-second run makes cheap.
 
 Two steps behave differently on a runner:
 

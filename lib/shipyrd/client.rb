@@ -141,18 +141,26 @@ class Shipyrd::Client
     Shipyrd::User.me(client: self)
   end
 
+  def applications(organization_id: nil)
+    Shipyrd::Application.all(client: self, organization_id: organization_id)
+  end
+
+  def destination(name, application:, organization_id: nil)
+    destination_for(name, application, organization_id).get
+  end
+
   # Locks a destination as the token's user. name nil or "" is the destination
   # with a blank name; application is the slug or id; organization_id is only
   # needed when the slug is in several of the user's organizations. Returns the
   # destination's state, and raises Shipyrd::Destination::LockHeld if someone
   # else holds it. See Shipyrd::Destination#lock.
   def lock_destination(name, application:, organization_id: nil)
-    destination(name, application, organization_id).lock
+    destination_for(name, application, organization_id).lock
   end
 
   # Unlocks a destination, whoever holds the lock. See Shipyrd::Destination#unlock.
   def unlock_destination(name, application:, organization_id: nil)
-    destination(name, application, organization_id).unlock
+    destination_for(name, application, organization_id).unlock
   end
 
   # Sends one request to the Shipyrd API as the holder of api_key, always over
@@ -217,7 +225,7 @@ class Shipyrd::Client
 
   private
 
-  def destination(name, application, organization_id)
+  def destination_for(name, application, organization_id)
     Shipyrd::Destination.new(application: application, name: name, organization_id: organization_id, client: self)
   end
 
@@ -245,9 +253,9 @@ class Shipyrd::Client
 
     case status
     when 200..299
-      return body if body.is_a?(Hash)
+      return body if body.is_a?(Hash) || body.is_a?(Array)
 
-      raise UnexpectedResponse.new("Shipyrd responded #{status} without a JSON object", status: status)
+      raise UnexpectedResponse.new("Shipyrd responded #{status} without JSON", status: status)
     when 401 then raise Unauthorized.new(status: status, body: body)
     when 404 then raise NotFound.new(status: status, body: body)
     when 409 then raise Conflict.new(status: status, body: body)

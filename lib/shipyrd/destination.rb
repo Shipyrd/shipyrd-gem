@@ -44,6 +44,10 @@ class Shipyrd::Destination
     @client = client
   end
 
+  def get
+    translating_errors { client.request(:get, destination_path, query: query) }
+  end
+
   # Locks the destination as the client's user, so nobody else can deploy it.
   # Returns the destination's state as a Hash. Your own lock again is a no-op;
   # someone else's raises LockHeld.
@@ -60,10 +64,17 @@ class Shipyrd::Destination
   private
 
   def change_lock(method, action)
-    query = organization_id ? {organization_id: organization_id} : {}
-    client.request(method, "#{destination_path}/#{action}", query: query)
+    translating_errors { client.request(method, "#{destination_path}/#{action}", query: query) }
+  end
+
+  def query
+    organization_id ? {organization_id: organization_id} : {}
+  end
+
   # Told apart by what the body carries: a held lock says who holds it, an
   # ambiguous slug lists the organizations.
+  def translating_errors
+    yield
   rescue Shipyrd::Client::Conflict => e
     raise LockHeld.new(status: e.status, body: e.body) if e.body.key?("locked_by")
 

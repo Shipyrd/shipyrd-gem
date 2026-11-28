@@ -70,7 +70,13 @@ class TestShipyrdRequest < Minitest::Test
       assert_equal({}, error.body)
     end
 
-    it "a success that is not a JSON object is UnexpectedResponse" do
+    it "returns a JSON array as well as an object" do
+      stub_request(:get, URL).to_return(status: 200, body: [{"id" => 1}].to_json)
+
+      assert_equal [{"id" => 1}], @client.request(:get, "/api/me")
+    end
+
+    it "a success that is not JSON is UnexpectedResponse" do
       stub_request(:get, URL).to_return(status: 200, body: "<html></html>")
 
       assert_raises(Shipyrd::Client::UnexpectedResponse) { @client.request(:get, "/api/me") }

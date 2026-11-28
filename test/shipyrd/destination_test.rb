@@ -82,7 +82,7 @@ class TestShipyrdDestination < Minitest::Test
 
     it "someone else's lock is LockHeld, a Conflict, naming them" do
       stub_request(:put, LOCK_URL).to_return(status: 409, body: {
-        "error" => "production is already locked by grace.", "code" => "lock_held",
+        "error" => "production is already locked by grace.",
         "locked_by" => "grace", "locked_at" => "2026-11-28T16:00:00Z"
       }.to_json)
 
@@ -93,8 +93,8 @@ class TestShipyrdDestination < Minitest::Test
       assert_equal "production is already locked by grace.", error.message
     end
 
-    it "a conflict that is not a held lock stays a Conflict" do
-      stub_request(:put, LOCK_URL).to_return(status: 409, body: {"code" => "something_else"}.to_json)
+    it "a conflict that does not say who holds it stays a Conflict" do
+      stub_request(:put, LOCK_URL).to_return(status: 409, body: {"error" => "something else"}.to_json)
 
       error = assert_raises(Shipyrd::Client::Conflict) { destination.lock }
       refute_kind_of Shipyrd::Destination::LockHeld, error
@@ -102,7 +102,6 @@ class TestShipyrdDestination < Minitest::Test
 
     it "an ambiguous slug is AmbiguousApplication, listing the organizations" do
       stub_request(:put, LOCK_URL).to_return(status: 422, body: {
-        "code" => "ambiguous_application",
         "organizations" => [{"id" => 3, "name" => "Acme"}, {"id" => 7, "name" => "Side project"}]
       }.to_json)
 
@@ -119,13 +118,19 @@ class TestShipyrdDestination < Minitest::Test
 
     it "an unknown destination is NotFound, with the ones that exist" do
       stub_request(:put, LOCK_URL).to_return(status: 404, body: {
-        "code" => "destination_not_found", "destinations" => ["staging"]
+        "error" => "Not found", "destinations" => ["staging"]
       }.to_json)
 
       error = assert_raises(Shipyrd::Destination::NotFound) { destination.lock }
       assert_kind_of Shipyrd::Client::NotFound, error
-      assert_equal "destination_not_found", error.code
       assert_equal ["staging"], error.destinations
+    end
+
+    it "an unknown application is NotFound without destinations" do
+      stub_request(:put, LOCK_URL).to_return(status: 404, body: {"error" => "Not found"}.to_json)
+
+      error = assert_raises(Shipyrd::Destination::NotFound) { destination.lock }
+      assert_nil error.destinations
     end
 
     it "other failures come through as the client raised them" do

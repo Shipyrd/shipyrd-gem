@@ -25,9 +25,9 @@ class Shipyrd::Destination
     def organizations = body["organizations"]
   end
 
-  # No such application, or no such destination on it. #code says which
-  # ("application_not_found" or "destination_not_found"); #destinations lists the
-  # application's destinations when it was the latter.
+  # No such application, or no such destination on it. #destinations lists the
+  # application's destinations when it was the latter, and is nil when the
+  # application itself was not found.
   class NotFound < Shipyrd::Client::NotFound
     def destinations = body["destinations"]
   end
@@ -62,12 +62,14 @@ class Shipyrd::Destination
   def change_lock(method, action)
     query = organization_id ? {organization_id: organization_id} : {}
     client.request(method, "#{destination_path}/#{action}", query: query)
+  # Told apart by what the body carries: a held lock says who holds it, an
+  # ambiguous slug lists the organizations.
   rescue Shipyrd::Client::Conflict => e
-    raise LockHeld.new(status: e.status, body: e.body) if e.code == "lock_held"
+    raise LockHeld.new(status: e.status, body: e.body) if e.body.key?("locked_by")
 
     raise
   rescue Shipyrd::Client::UnprocessableEntity => e
-    raise AmbiguousApplication.new(status: e.status, body: e.body) if e.code == "ambiguous_application"
+    raise AmbiguousApplication.new(status: e.status, body: e.body) if e.body.key?("organizations")
 
     raise
   rescue Shipyrd::Client::NotFound => e

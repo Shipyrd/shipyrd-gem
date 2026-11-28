@@ -32,7 +32,7 @@ class Shipyrd::Client
   # Raised by #request, so by everything built on it, like Shipyrd::Destination.
   # Unlike #trigger, which logs a failure so a deploy hook never breaks a deploy,
   # a request raises: the caller asked for something and needs to know whether it
-  # happened. #code is the API's machine-readable error code, when it sent one.
+  # happened. #body is the API's JSON error body, which says what went wrong.
   class Error < StandardError
     attr_reader :status, :body
 
@@ -41,8 +41,6 @@ class Shipyrd::Client
       @body = body.is_a?(Hash) ? body : {}
       super(message || @body["error"] || "Shipyrd responded #{status}")
     end
-
-    def code = body["code"]
   end
 
   # 401: the token is missing, unknown, or not the kind this request needs.

@@ -44,7 +44,7 @@ class TestShipyrdClientHelpers < Minitest::Test
     end
 
     it "raises what Shipyrd::Destination raises" do
-      stub_request(:put, "#{DESTINATION}/lock").to_return(status: 409, body: {"code" => "lock_held", "locked_by" => "grace"}.to_json)
+      stub_request(:put, "#{DESTINATION}/lock").to_return(status: 409, body: {"locked_by" => "grace"}.to_json)
 
       error = assert_raises(Shipyrd::Destination::LockHeld) { @client.lock_destination("production", application: "shipyrd-web") }
       assert_equal "grace", error.locked_by

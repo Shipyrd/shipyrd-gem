@@ -76,13 +76,13 @@ client.unlock_destination("production", application: "shipyrd-web")
 Both return the destination's state as a Hash. Locking a destination someone
 else holds is refused; unlocking works whoever holds the lock. Locking your own
 lock again, or unlocking a destination that isn't locked, changes nothing.
-Unlike `trigger`, they raise on failure, and every error is a `Shipyrd::Client::Error`, with
-`#status`, `#body` and `#code`:
+Unlike `trigger`, they raise on failure, and every error is a
+`Shipyrd::Client::Error`, with `#status` and the JSON `#body`:
 
 | Error | When |
 | --- | --- |
 | `Shipyrd::Destination::LockHeld` | Locking a destination someone else holds. `#locked_by` and `#locked_at` say who and since when. Nothing changed. |
-| `Shipyrd::Destination::NotFound` | No such application or destination. `#code` says which; `#destinations` lists the real ones. |
+| `Shipyrd::Destination::NotFound` | No such application or destination. `#destinations` lists the real ones when it was the destination, and is `nil` when it was the application. |
 | `Shipyrd::Destination::AmbiguousApplication` | The slug is in several of your organizations. `#organizations` lists them; pass `organization_id`. |
 | `Shipyrd::Client::Unauthorized` | Missing, unknown, or an application token. |
 | `Shipyrd::Client::RateLimited` | Too many requests. |

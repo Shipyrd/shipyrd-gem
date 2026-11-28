@@ -41,7 +41,7 @@ class TestShipyrdRequest < Minitest::Test
       assert_raises(ArgumentError) { client.request(:get, "/api/me") }
     end
 
-    it "maps each status to an error carrying the status, body and code" do
+    it "maps each status to an error carrying the status and body" do
       {
         401 => Shipyrd::Client::Unauthorized,
         402 => Shipyrd::Client::UnexpectedResponse,
@@ -52,11 +52,11 @@ class TestShipyrdRequest < Minitest::Test
         429 => Shipyrd::Client::RateLimited,
         503 => Shipyrd::Client::Unavailable
       }.each do |status, error_class|
-        stub_request(:get, URL).to_return(status: status, body: {"error" => "nope", "code" => "some_code"}.to_json)
+        stub_request(:get, URL).to_return(status: status, body: {"error" => "nope", "detail" => "x"}.to_json)
 
         error = assert_raises(error_class, status.to_s) { @client.request(:get, "/api/me") }
         assert_equal status, error.status
-        assert_equal "some_code", error.code
+        assert_equal({"error" => "nope", "detail" => "x"}, error.body)
         assert_equal "nope", error.message
         WebMock.reset!
       end
@@ -67,7 +67,7 @@ class TestShipyrdRequest < Minitest::Test
 
       error = assert_raises(Shipyrd::Client::Unavailable) { @client.request(:get, "/api/me") }
       assert_equal "Shipyrd responded 503", error.message
-      assert_nil error.code
+      assert_equal({}, error.body)
     end
 
     it "a success that is not a JSON object is UnexpectedResponse" do

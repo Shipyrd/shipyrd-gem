@@ -29,6 +29,41 @@ class Shipyrd::Client
 
   class DestinationBlocked < StandardError; end
 
+  # Raised by #request, so by everything built on it, like Shipyrd::Destination.
+  # Unlike #trigger, which logs a failure so a deploy hook never breaks a deploy,
+  # a request raises: the caller asked for something and needs to know whether it
+  # happened. #body is the API's JSON error body, which says what went wrong.
+  class Error < StandardError
+    attr_reader :status, :body
+
+    def initialize(message = nil, status: nil, body: {})
+      @status = status
+      @body = body.is_a?(Hash) ? body : {}
+      super(message || @body["error"] || "Shipyrd responded #{status}")
+    end
+  end
+
+  # 401: the token is missing, unknown, or not the kind this request needs.
+  class Unauthorized < Error; end
+
+  class NotFound < Error; end
+
+  # 409
+  class Conflict < Error; end
+
+  # 422
+  class UnprocessableEntity < Error; end
+
+  class RateLimited < Error; end
+
+  # A 5xx, a timeout, or no connection at all.
+  class Unavailable < Error; end
+
+  # A status or body this client does not know how to read.
+  class UnexpectedResponse < Error; end
+
+  NETWORK_ERRORS = [Timeout::Error, SocketError, SystemCallError, IOError, OpenSSL::SSL::SSLError].freeze
+
   def initialize(host: Shipyrd.configuration.host, api_key: Shipyrd.configuration.api_key, **options)
     @host = parse_host(host)
     @api_key = api_key
@@ -92,6 +127,47 @@ class Shipyrd::Client
     logger.info "#{event} trigger failed with error => #{e}"
   end
 
+  # Helpers for the Shipyrd API, in the style of twilio-ruby: create one client
+  # with a user's API token and call these on it. Each delegates to the class
+  # that knows that part of the API, so nothing has to be built per call.
+  #
+  #   client = Shipyrd::Client.new(host: "https://api.shipyrd.io", api_key: user_api_token)
+  #   client.me
+  #   client.lock_destination("production", application: "shipyrd-web")
+  #   client.unlock_destination("production", application: "shipyrd-web")
+
+  # Who the API token belongs to. See Shipyrd::User.me.
+  def me
+    Shipyrd::User.me(client: self)
+  end
+
+  # Locks a destination as the token's user. name nil or "" is the destination
+  # with a blank name; application is the slug or id; organization_id is only
+  # needed when the slug is in several of the user's organizations. Returns the
+  # destination's state, and raises Shipyrd::Destination::LockHeld if someone
+  # else holds it. See Shipyrd::Destination#lock.
+  def lock_destination(name, application:, organization_id: nil)
+    destination(name, application, organization_id).lock
+  end
+
+  # Unlocks a destination, whoever holds the lock. See Shipyrd::Destination#unlock.
+  def unlock_destination(name, application:, organization_id: nil)
+    destination(name, application, organization_id).unlock
+  end
+
+  # Sends one request to the Shipyrd API as the holder of api_key, always over
+  # https, and returns the JSON object it answers with. method is a symbol, such
+  # as :get, :put or :delete; path is the path from the host, already escaped.
+  # A failure raises one of the errors above.
+  def request(method, path, query: {})
+    raise ArgumentError, "an API key is required" unless api_key
+
+    uri = URI("#{host}#{path}")
+    uri.query = URI.encode_www_form(query) unless query.empty?
+
+    read(perform(method, uri))
+  end
+
   def env
     ENV.slice(*ENV_VARS)
   end
@@ -137,5 +213,56 @@ class Shipyrd::Client
     return host if host.start_with?("https")
 
     "https://#{host}"
+  end
+
+  private
+
+  def destination(name, application, organization_id)
+    Shipyrd::Destination.new(application: application, name: name, organization_id: organization_id, client: self)
+  end
+
+  def perform(method, uri)
+    http = Net::HTTP.new(uri.host, uri.port)
+    http.use_ssl = true
+    http.open_timeout = 5
+    http.read_timeout = 5
+    http.write_timeout = 5
+    # Net::HTTP quietly retries an idempotent request (PUT and DELETE included)
+    # once after a lost response. Replaying an unlock could clear a lock someone
+    # took after the first one landed, so a failure goes to the caller instead.
+    http.max_retries = 0
+    http.send_request(method.to_s.upcase, uri.request_uri, nil, {
+      "Accept" => "application/json",
+      "Authorization" => "Bearer #{api_key}"
+    })
+  rescue *NETWORK_ERRORS => e
+    raise Unavailable.new("Shipyrd could not be reached: #{e.class}")
+  end
+
+  def read(response)
+    status = response.code.to_i
+    body = parse_body(response)
+
+    case status
+    when 200..299
+      return body if body.is_a?(Hash)
+
+      raise UnexpectedResponse.new("Shipyrd responded #{status} without a JSON object", status: status)
+    when 401 then raise Unauthorized.new(status: status, body: body)
+    when 404 then raise NotFound.new(status: status, body: body)
+    when 409 then raise Conflict.new(status: status, body: body)
+    when 422 then raise UnprocessableEntity.new(status: status, body: body)
+    when 429 then raise RateLimited.new(status: status, body: body)
+    when 500..599 then raise Unavailable.new(status: status, body: body)
+    else raise UnexpectedResponse.new(status: status, body: body)
+    end
+  end
+
+  def parse_body(response)
+    return nil if response.body.nil? || response.body.empty?
+
+    JSON.parse(response.body)
+  rescue JSON::ParserError
+    nil
   end
 end

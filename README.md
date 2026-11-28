@@ -54,6 +54,59 @@ This gem currently sends the following deploy details to record a deploy. Each d
 * `ENV["SHIPYRD_HOST"]`,
 * Commit message - The first 90 characters of your commit message `git show -s --format=%s`.
 
+## Locking a destination
+
+Create one client with a Shipyrd user's **API token**, not an application's
+`SHIPYRD_API_KEY`, because a lock is attributed to the person, and call helpers
+on it, as with twilio-ruby:
+
+```ruby
+client = Shipyrd::Client.new(host: "https://api.shipyrd.io", api_key: user_api_token)
+
+client.lock_destination("production", application: "shipyrd-web")
+client.unlock_destination("production", application: "shipyrd-web")
+```
+
+* The first argument is the destination's name. `nil` or `""` mean the
+  destination with a blank name.
+* `application` is the application's slug, or its id.
+* `organization_id` is only needed when the slug exists in more than one of your
+  organizations.
+
+Both return the destination's state as a Hash. Locking a destination someone
+else holds is refused; unlocking works whoever holds the lock. Locking your own
+lock again, or unlocking a destination that isn't locked, changes nothing.
+Unlike `trigger`, they raise on failure, and every error is a
+`Shipyrd::Client::Error`, with `#status` and the JSON `#body`:
+
+| Error | When |
+| --- | --- |
+| `Shipyrd::Destination::LockHeld` | Locking a destination someone else holds. `#locked_by` and `#locked_at` say who and since when. Nothing changed. |
+| `Shipyrd::Destination::NotFound` | No such application or destination. `#destinations` lists the real ones when it was the destination, and is `nil` when it was the application. |
+| `Shipyrd::Destination::AmbiguousApplication` | The slug is in several of your organizations. `#organizations` lists them; pass `organization_id`. |
+| `Shipyrd::Client::Unauthorized` | Missing, unknown, or an application token. |
+| `Shipyrd::Client::RateLimited` | Too many requests. |
+| `Shipyrd::Client::Unavailable` | A 5xx, a timeout, or no connection. |
+| `Shipyrd::Client::UnexpectedResponse` | Anything else. |
+
+The first three are subclasses of `Shipyrd::Client::Conflict`,
+`Shipyrd::Client::NotFound` and `Shipyrd::Client::UnprocessableEntity`, so
+rescuing the general error still catches them. `Shipyrd::Client#request` is the
+same request for any other API endpoint. The helpers delegate to
+`Shipyrd::Destination`, which you can also use directly.
+
+## Who a token belongs to
+
+```ruby
+client = Shipyrd::Client.new(host: "https://api.shipyrd.io", api_key: user_api_token)
+client.me
+# => {"user" => {...}, "organizations" => [{"id", "name", "active_subscription", "admin"}], "billing_url" => "..."}
+```
+
+`GET /me` as JSON: the token's user, their organizations, each with whether it
+has an active subscription, and where to subscribe. Like `Shipyrd::Destination`
+it needs a user's API token, and raises the same `Shipyrd::Client` errors.
+
 ## Development
 
 After checking out the repo, run `bin/setup` to install dependencies. Then, run `bin/test` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.

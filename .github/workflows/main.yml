@@ -32,8 +32,13 @@ jobs:
         ruby-version: ${{ matrix.ruby }}
         bundler-cache: true
 
-    - name: Run tests
-      run: bin/test
-
-    - name: Run standardrb
-      run: bundle exec standardrb
+    # One step on purpose. The suite is defined in bin/ci, so this workflow cannot
+    # drift from what runs on a laptop — which is the run that matters, because it
+    # gets there first.
+    #
+    # `gh signoff` skips itself here (the runner has no such gh extension, and a
+    # workflow already reports its own conclusion), and undercover reports nothing,
+    # because with no --compare ref it diffs the working tree and a fresh checkout
+    # is clean.
+    - name: bin/ci
+      run: bin/ci

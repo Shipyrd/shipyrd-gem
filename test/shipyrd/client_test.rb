@@ -66,6 +66,17 @@ class TestShipyrdClient < Minitest::Test
         assert_equal "https://github.com/nickhammond", client.performer
       end
 
+      it "falls back to the configured performer when gh is not installed" do
+        Shipyrd.configure { |c| c.performer = "n" }
+
+        client = Shipyrd::Client.new
+
+        # `gh config get` raises rather than returning when there is no gh binary.
+        client.stubs(:`).with("gh config get -h github.com username").raises(Errno::ENOENT)
+
+        assert_equal "n", client.performer
+      end
+
       it "sets the commit message to the first 90 characters from git logs" do
         client = Shipyrd::Client.new
 
@@ -125,10 +136,10 @@ class TestShipyrdClient < Minitest::Test
 
     describe "triggering" do
       it "fails gracefully from failed network request" do
-        Shipyrd.configure { |c|
+        Shipyrd.configure do |c|
           c.host = "localhost"
           c.api_key = "secret"
-        }
+        end
         ENV["KAMAL_SERVICE_VERSION"] = "example@4152f8"
 
         client = Shipyrd::Client.new
@@ -145,11 +156,43 @@ class TestShipyrdClient < Minitest::Test
         client.trigger("deploy")
       end
 
-      it "raises when destination is blocked" do
-        Shipyrd.configure { |c|
+      it "fails gracefully from an error raised before a response arrives" do
+        Shipyrd.configure do |c|
           c.host = "localhost"
           c.api_key = "secret"
-        }
+        end
+        ENV["KAMAL_SERVICE_VERSION"] = "example@4152f8"
+
+        client = Shipyrd::Client.new
+
+        stub_request(
+          :post,
+          "#{client.host}/deploys.json"
+        ).to_raise(SocketError.new("getaddrinfo: nodename nor servname provided"))
+
+        Shipyrd::Logger.any_instance.expects(:info)
+          .with("deploy trigger failed with error => getaddrinfo: nodename nor servname provided")
+
+        client.trigger("deploy")
+      end
+
+      it "does not trigger at all without a valid configuration" do
+        Shipyrd.configure { |c| c.host = "localhost" }
+
+        # No api_key, so the client disables itself at construction.
+        Shipyrd::Logger.any_instance.expects(:info).with("ENV['SHIPYRD_API_KEY'] is not configured, disabling")
+
+        client = Shipyrd::Client.new
+
+        assert_equal false, client.trigger("deploy")
+        # WebMock raises on any unstubbed request, so reaching the network fails here.
+      end
+
+      it "logs validation errors that are not a lock" do
+        Shipyrd.configure do |c|
+          c.host = "localhost"
+          c.api_key = "secret"
+        end
         ENV["KAMAL_SERVICE_VERSION"] = "example@4152f8"
 
         client = Shipyrd::Client.new
@@ -159,7 +202,30 @@ class TestShipyrdClient < Minitest::Test
           "#{client.host}/deploys.json"
         ).to_return(
           status: [422, "Unprocessable content"],
-          body: {errors: {"lock": "Destination locked by user"}}.to_json
+          body: {errors: {service_version: ["can't be blank"]}}.to_json
+        )
+
+        Shipyrd::Logger.any_instance.expects(:info)
+          .with("deploy trigger failed with errors => {\"service_version\" => [\"can't be blank\"]}")
+
+        client.trigger("deploy")
+      end
+
+      it "raises when destination is blocked" do
+        Shipyrd.configure do |c|
+          c.host = "localhost"
+          c.api_key = "secret"
+        end
+        ENV["KAMAL_SERVICE_VERSION"] = "example@4152f8"
+
+        client = Shipyrd::Client.new
+
+        stub_request(
+          :post,
+          "#{client.host}/deploys.json"
+        ).to_return(
+          status: [422, "Unprocessable content"],
+          body: {errors: {lock: "Destination locked by user"}}.to_json
         )
 
         assert_raises(Shipyrd::Client::DestinationBlocked, "pre-deploy trigger failed with 'Destination locked by user'") do
@@ -168,10 +234,10 @@ class TestShipyrdClient < Minitest::Test
       end
 
       it "successfully records a deploy in shipyrd" do
-        Shipyrd.configure { |c|
+        Shipyrd.configure do |c|
           c.host = "localhost"
           c.api_key = "secret"
-        }
+        end
 
         ENV["KAMAL_RECORDED_AT"] = Time.now.to_s
         ENV["KAMAL_VERSION"] = "4152f876f56384f268fbdaa7a30dd2e5f5ee3894"
@@ -212,7 +278,7 @@ class TestShipyrdClient < Minitest::Test
           }.to_json,
           headers: {
             "Content-Type": "application/json",
-            "Authorization": "Bearer #{client.api_key}"
+            Authorization: "Bearer #{client.api_key}"
           }
         )
 

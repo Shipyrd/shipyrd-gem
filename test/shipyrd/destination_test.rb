@@ -4,8 +4,8 @@ require "test_helper"
 
 class TestShipyrdDestination < Minitest::Test
   HOST = "https://api.shipyrd.test"
-  LOCK_URL = "#{HOST}/applications/shipyrd-web/destinations/production/lock"
-  UNLOCK_URL = "#{HOST}/applications/shipyrd-web/destinations/production/unlock"
+  LOCK_URL = "#{HOST}/applications/shipyrd-web/destinations/production/lock".freeze
+  UNLOCK_URL = "#{HOST}/applications/shipyrd-web/destinations/production/unlock".freeze
 
   STATE = {
     "name" => "production",
@@ -106,7 +106,7 @@ class TestShipyrdDestination < Minitest::Test
       }.to_json)
 
       error = assert_raises(Shipyrd::Destination::AmbiguousApplication) { destination.lock }
-      assert_equal [3, 7], error.organizations.map { |organization| organization["id"] }
+      assert_equal([3, 7], error.organizations.map { |organization| organization["id"] })
     end
 
     it "any other 422 stays an UnprocessableEntity" do

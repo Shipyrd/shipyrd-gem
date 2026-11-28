@@ -84,8 +84,10 @@ class Shipyrd::Destination
   end
 
   # Percent-encodes one path segment. Not URI.encode_www_form_component, which
-  # writes a space as "+", and that is a literal plus in a path.
+  # writes a space as "+", and that is a literal plus in a path. Dots are encoded
+  # too: Rails reads a literal dot in a route's :id as the start of a format, so
+  # "eu.production" would not route, and "eu%2Eproduction" does.
   def escape(segment)
-    segment.to_s.gsub(/[^a-zA-Z0-9_.~-]/) { |char| char.bytes.map { |byte| format("%%%02X", byte) }.join }
+    segment.to_s.gsub(/[^a-zA-Z0-9_~-]/) { |char| char.bytes.map { |byte| format("%%%02X", byte) }.join }
   end
 end

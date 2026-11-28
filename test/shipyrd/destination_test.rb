@@ -54,8 +54,8 @@ class TestShipyrdDestination < Minitest::Test
       end
     end
 
-    it "escapes each path segment, keeping dots" do
-      stub = stub_request(:put, "#{HOST}/applications/shipyrd-web/destinations/eu.production%2Fa%20b/lock")
+    it "escapes each path segment, dots included, which Rails would read as a format" do
+      stub = stub_request(:put, "#{HOST}/applications/shipyrd-web/destinations/eu%2Eproduction%2Fa%20b/lock")
         .to_return(status: 200, body: "{}")
 
       destination("eu.production/a b").lock

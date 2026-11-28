@@ -83,6 +83,14 @@ class TestShipyrdRequest < Minitest::Test
       refute_includes error.message, "user-token"
     end
 
+    # WebMock intercepts above Net::HTTP's own retry, so assert the setting.
+    it "turns off Net::HTTP's silent retry of idempotent requests" do
+      Net::HTTP.any_instance.expects(:max_retries=).with(0)
+      stub_request(:put, URL).to_return(status: 200, body: "{}")
+
+      @client.request(:put, "/api/me")
+    end
+
     it "a timeout is Unavailable" do
       stub_request(:get, URL).to_timeout
 

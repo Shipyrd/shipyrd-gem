@@ -229,6 +229,10 @@ class Shipyrd::Client
     http.open_timeout = 5
     http.read_timeout = 5
     http.write_timeout = 5
+    # Net::HTTP quietly retries an idempotent request (PUT and DELETE included)
+    # once after a lost response. Replaying an unlock could clear a lock someone
+    # took after the first one landed, so a failure goes to the caller instead.
+    http.max_retries = 0
     http.send_request(method.to_s.upcase, uri.request_uri, nil, {
       "Accept" => "application/json",
       "Authorization" => "Bearer #{api_key}"

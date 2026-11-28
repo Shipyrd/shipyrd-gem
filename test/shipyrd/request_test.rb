@@ -4,7 +4,7 @@ require "test_helper"
 
 class TestShipyrdRequest < Minitest::Test
   HOST = "https://api.shipyrd.test"
-  URL = "#{HOST}/api/me"
+  URL = "#{HOST}/api/me".freeze
 
   describe "#request" do
     before do

@@ -1,0 +1,22 @@
+#!/bin/bash -e
+
+echo "==> Style: Ruby"
+bundle exec rubocop
+
+echo "==> Tests"
+bundle exec rake test
+
+echo "==> Coverage: Untested changes"
+if [ -d .git ]; then
+  bundle exec undercover --simplecov coverage/coverage.json \
+    -x 'test/*,spec/*,db/*,config/*,*_test.rb,*_spec.rb,vendor/*,Rakefile'
+else
+  echo "Skipped: undercover cannot read a linked worktree."
+fi
+
+if [ -z "${GITHUB_ACTIONS:-}" ]; then
+  echo "==> Signoff"
+  gh signoff
+fi
+
+echo "All systems go. Ready for merge and release."

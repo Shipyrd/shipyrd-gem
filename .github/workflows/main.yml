@@ -32,8 +32,13 @@ jobs:
         ruby-version: ${{ matrix.ruby }}
         bundler-cache: true
 
-    - name: Run tests
+    - name: "Style: Ruby"
+      run: bundle exec rubocop
+
+    - name: Tests
       run: bin/test
 
-    - name: Run standardrb
-      run: bundle exec standardrb
+    - name: "Coverage: Untested changes"
+      run: |
+        bundle exec undercover --simplecov coverage/coverage.json \
+          -x 'test/*,spec/*,db/*,config/*,*_test.rb,*_spec.rb,vendor/*,Rakefile'

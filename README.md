@@ -127,6 +127,12 @@ it needs a user's API token, and raises the same `Shipyrd::Client` errors.
 
 After checking out the repo, run `bin/setup` to install dependencies. Then, run `bin/test` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.
 
+`bin/ci` is the full suite — lint, tests and coverage on changed lines — and is what CI runs too, so run it before opening a pull request. Lint is vanilla [RuboCop](https://rubocop.org) with `rubocop-performance`; coverage on changed lines is [undercover](https://github.com/grodowski/undercover).
+
+```
+bin/ci
+```
+
 To install this gem onto your local machine, run `bundle exec rake install`. To release a new version, run `bin/release x.y.z`, which will run tests, change the version in version.rb, commit the version change, create a git tag for the version, push git commits and the created tag, and push the `.gem` file to [rubygems.org](https://rubygems.org).
 
 ## Contributing

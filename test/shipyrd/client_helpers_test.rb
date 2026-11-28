@@ -5,7 +5,7 @@ require "test_helper"
 # One client, a helper per call, as in twilio-ruby.
 class TestShipyrdClientHelpers < Minitest::Test
   HOST = "https://api.shipyrd.test"
-  DESTINATION = "#{HOST}/applications/shipyrd-web/destinations/production"
+  DESTINATION = "#{HOST}/applications/shipyrd-web/destinations/production".freeze
 
   describe "Shipyrd::Client helpers" do
     before do

@@ -56,28 +56,27 @@ This gem currently sends the following deploy details to record a deploy. Each d
 
 ## Locking a destination
 
-`Shipyrd::Destination` locks and unlocks a destination as a Shipyrd user. Its
-client needs that user's **API token**, not an application's `SHIPYRD_API_KEY`,
-because the lock is attributed to the person.
+Create one client with a Shipyrd user's **API token**, not an application's
+`SHIPYRD_API_KEY`, because a lock is attributed to the person, and call helpers
+on it, as with twilio-ruby:
 
 ```ruby
 client = Shipyrd::Client.new(host: "https://api.shipyrd.io", api_key: user_api_token)
-destination = Shipyrd::Destination.new(application: "shipyrd-web", name: "production", client: client)
 
-destination.lock
-destination.unlock
+client.lock_destination("production", application: "shipyrd-web")
+client.unlock_destination("production", application: "shipyrd-web")
 ```
 
+* The first argument is the destination's name. `nil` or `""` mean the
+  destination with a blank name.
 * `application` is the application's slug, or its id.
-* `name` is the destination's name. `nil` or `""` mean the destination with a
-  blank name.
 * `organization_id` is only needed when the slug exists in more than one of your
   organizations.
 
 Both return the destination's state as a Hash. Locking a destination someone
 else holds is refused; unlocking works whoever holds the lock. Locking your own
-lock again, or unlocking a destination that isn't locked, changes nothing. Unlike `trigger`,
-they raise on failure, and every error is a `Shipyrd::Client::Error`, with
+lock again, or unlocking a destination that isn't locked, changes nothing.
+Unlike `trigger`, they raise on failure, and every error is a `Shipyrd::Client::Error`, with
 `#status`, `#body` and `#code`:
 
 | Error | When |
@@ -93,13 +92,14 @@ they raise on failure, and every error is a `Shipyrd::Client::Error`, with
 The first three are subclasses of `Shipyrd::Client::Conflict`,
 `Shipyrd::Client::NotFound` and `Shipyrd::Client::UnprocessableEntity`, so
 rescuing the general error still catches them. `Shipyrd::Client#request` is the
-same request for any other API endpoint.
+same request for any other API endpoint. The helpers delegate to
+`Shipyrd::Destination`, which you can also use directly.
 
 ## Who a token belongs to
 
 ```ruby
 client = Shipyrd::Client.new(host: "https://api.shipyrd.io", api_key: user_api_token)
-Shipyrd::User.me(client: client)
+client.me
 # => {"user" => {...}, "organizations" => [{"id", "name", "active_subscription", "admin"}], "billing_url" => "..."}
 ```
 

@@ -129,6 +129,34 @@ class Shipyrd::Client
     logger.info "#{event} trigger failed with error => #{e}"
   end
 
+  # Helpers for the Shipyrd API, in the style of twilio-ruby: create one client
+  # with a user's API token and call these on it. Each delegates to the class
+  # that knows that part of the API, so nothing has to be built per call.
+  #
+  #   client = Shipyrd::Client.new(host: "https://api.shipyrd.io", api_key: user_api_token)
+  #   client.me
+  #   client.lock_destination("production", application: "shipyrd-web")
+  #   client.unlock_destination("production", application: "shipyrd-web")
+
+  # Who the API token belongs to. See Shipyrd::User.me.
+  def me
+    Shipyrd::User.me(client: self)
+  end
+
+  # Locks a destination as the token's user. name nil or "" is the destination
+  # with a blank name; application is the slug or id; organization_id is only
+  # needed when the slug is in several of the user's organizations. Returns the
+  # destination's state, and raises Shipyrd::Destination::LockHeld if someone
+  # else holds it. See Shipyrd::Destination#lock.
+  def lock_destination(name, application:, organization_id: nil)
+    destination(name, application, organization_id).lock
+  end
+
+  # Unlocks a destination, whoever holds the lock. See Shipyrd::Destination#unlock.
+  def unlock_destination(name, application:, organization_id: nil)
+    destination(name, application, organization_id).unlock
+  end
+
   # Sends one request to the Shipyrd API as the holder of api_key, always over
   # https, and returns the JSON object it answers with. method is a symbol, such
   # as :get, :put or :delete; path is the path from the host, already escaped.
@@ -190,6 +218,10 @@ class Shipyrd::Client
   end
 
   private
+
+  def destination(name, application, organization_id)
+    Shipyrd::Destination.new(application: application, name: name, organization_id: organization_id, client: self)
+  end
 
   def perform(method, uri)
     http = Net::HTTP.new(uri.host, uri.port)

@@ -65,6 +65,17 @@ after `-A`.
 `.rubocop.yml` sets `TargetRubyVersion: 3.0` to match the gemspec's
 `required_ruby_version = ">= 3.0.7"`. Raising one means raising the other.
 
+**Users need Ruby >= 3.0.7; contributors need >= 3.2.** The gem itself still
+supports the gemspec floor, and rubocop lints the library against it, but the
+development bundle does not reach that far back: `undercover` declares
+`required_ruby_version >= 3.2.0`, so `bundle install` cannot resolve on 3.0 or
+3.1. CI covers 3.3, 3.4 and 4.0. If you need to check library behaviour on 3.0,
+run it against the gemspec rather than through this Gemfile.
+
+Note also that `SimpleCov.cover` in `test/test_helper.rb` is the current API and
+`track_files` is its deprecated predecessor — simplecov 1.x prints a deprecation
+notice pointing at `cover`, so do not "fix" it in the other direction.
+
 There is no archspec here, unlike the Rails apps: `lib/shipyrd` is flat, with no
 layers to assert.
 

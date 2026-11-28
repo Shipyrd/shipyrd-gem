@@ -197,16 +197,21 @@ class TestShipyrdClient < Minitest::Test
 
         client = Shipyrd::Client.new
 
+        errors = {"service_version" => ["can't be blank"]}
+
         stub_request(
           :post,
           "#{client.host}/deploys.json"
         ).to_return(
           status: [422, "Unprocessable content"],
-          body: {errors: {service_version: ["can't be blank"]}}.to_json
+          body: {errors: errors}.to_json
         )
 
+        # Interpolated rather than spelled out: Hash#inspect gained spaces around
+        # `=>` in Ruby 3.4, and this gem supports 3.0 upwards, so a literal
+        # expectation passes on one CI Ruby and fails on another.
         Shipyrd::Logger.any_instance.expects(:info)
-          .with("deploy trigger failed with errors => {\"service_version\" => [\"can't be blank\"]}")
+          .with("deploy trigger failed with errors => #{errors}")
 
         client.trigger("deploy")
       end

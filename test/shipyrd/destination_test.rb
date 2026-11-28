@@ -4,7 +4,8 @@ require "test_helper"
 
 class TestShipyrdDestination < Minitest::Test
   HOST = "https://api.shipyrd.test"
-  LOCK_URL = "#{HOST}/api/applications/shipyrd-web/destinations/production/lock"
+  LOCK_URL = "#{HOST}/applications/shipyrd-web/destinations/production/lock"
+  UNLOCK_URL = "#{HOST}/applications/shipyrd-web/destinations/production/unlock"
 
   STATE = {
     "name" => "production",
@@ -36,8 +37,8 @@ class TestShipyrdDestination < Minitest::Test
       assert_requested stub
     end
 
-    it "unlocks with a DELETE" do
-      stub = stub_request(:delete, LOCK_URL).to_return(status: 200, body: STATE.merge("locked" => false).to_json)
+    it "unlocks with a DELETE, whoever holds the lock" do
+      stub = stub_request(:delete, UNLOCK_URL).to_return(status: 200, body: STATE.merge("locked" => false).to_json)
 
       assert_equal false, destination.unlock["locked"]
       assert_requested stub
@@ -45,7 +46,7 @@ class TestShipyrdDestination < Minitest::Test
 
     it "calls a blank destination default" do
       [nil, ""].each do |name|
-        stub = stub_request(:put, "#{HOST}/api/applications/shipyrd-web/destinations/default/lock").to_return(status: 200, body: "{}")
+        stub = stub_request(:put, "#{HOST}/applications/shipyrd-web/destinations/default/lock").to_return(status: 200, body: "{}")
 
         destination(name).lock
         assert_requested stub
@@ -54,7 +55,7 @@ class TestShipyrdDestination < Minitest::Test
     end
 
     it "escapes each path segment, keeping dots" do
-      stub = stub_request(:put, "#{HOST}/api/applications/shipyrd-web/destinations/eu.production%2Fa%20b/lock")
+      stub = stub_request(:put, "#{HOST}/applications/shipyrd-web/destinations/eu.production%2Fa%20b/lock")
         .to_return(status: 200, body: "{}")
 
       destination("eu.production/a b").lock

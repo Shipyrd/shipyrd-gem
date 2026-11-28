@@ -12,7 +12,7 @@
 # The client needs a user's API token, not an application's SHIPYRD_API_KEY,
 # because a lock is attributed to a person.
 class Shipyrd::Destination
-  # Someone else holds the lock. Nothing was changed.
+  # Locking a destination someone else holds. Nothing was changed.
   class LockHeld < Shipyrd::Client::Conflict
     def locked_by = body["locked_by"]
 
@@ -34,7 +34,7 @@ class Shipyrd::Destination
 
   attr_reader :application, :name, :organization_id, :client
 
-  # application is the application's slug. name is the destination's; nil or ""
+  # application is the application's slug (or its id). name is the destination's; nil or ""
   # mean the destination with a blank name. organization_id is only needed when
   # the slug exists in more than one of the user's organizations.
   def initialize(application:, name: nil, organization_id: nil, client: Shipyrd::Client.new)
@@ -45,21 +45,23 @@ class Shipyrd::Destination
   end
 
   # Locks the destination as the client's user, so nobody else can deploy it.
-  # Returns the destination's state as a Hash. Your own lock again is a no-op.
+  # Returns the destination's state as a Hash. Your own lock again is a no-op;
+  # someone else's raises LockHeld.
   def lock
-    change_lock(:put)
+    change_lock(:put, "lock")
   end
 
-  # Unlocks a destination the client's user locked. Not locked is a no-op.
+  # Unlocks the destination, whoever holds the lock. Returns the destination's
+  # state as a Hash. Not locked is a no-op.
   def unlock
-    change_lock(:delete)
+    change_lock(:delete, "unlock")
   end
 
   private
 
-  def change_lock(method)
+  def change_lock(method, action)
     query = organization_id ? {organization_id: organization_id} : {}
-    client.request(method, lock_path, query: query)
+    client.request(method, "#{destination_path}/#{action}", query: query)
   rescue Shipyrd::Client::Conflict => e
     raise LockHeld.new(status: e.status, body: e.body) if e.code == "lock_held"
 
@@ -72,8 +74,8 @@ class Shipyrd::Destination
     raise NotFound.new(status: e.status, body: e.body)
   end
 
-  def lock_path
-    "/api/applications/#{escape(application)}/destinations/#{escape(path_name)}/lock"
+  def destination_path
+    "/applications/#{escape(application)}/destinations/#{escape(path_name)}"
   end
 
   # The API names the blank destination "default".

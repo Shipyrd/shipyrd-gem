@@ -68,20 +68,21 @@ destination.lock
 destination.unlock
 ```
 
-* `application` is the application's slug.
+* `application` is the application's slug, or its id.
 * `name` is the destination's name. `nil` or `""` mean the destination with a
   blank name.
 * `organization_id` is only needed when the slug exists in more than one of your
   organizations.
 
-Both return the destination's state as a Hash. Locking your own lock again, or
-unlocking a destination that isn't locked, changes nothing. Unlike `trigger`,
+Both return the destination's state as a Hash. Locking a destination someone
+else holds is refused; unlocking works whoever holds the lock. Locking your own
+lock again, or unlocking a destination that isn't locked, changes nothing. Unlike `trigger`,
 they raise on failure, and every error is a `Shipyrd::Client::Error`, with
 `#status`, `#body` and `#code`:
 
 | Error | When |
 | --- | --- |
-| `Shipyrd::Destination::LockHeld` | Someone else holds the lock. `#locked_by` and `#locked_at` say who and since when. Nothing changed. |
+| `Shipyrd::Destination::LockHeld` | Locking a destination someone else holds. `#locked_by` and `#locked_at` say who and since when. Nothing changed. |
 | `Shipyrd::Destination::NotFound` | No such application or destination. `#code` says which; `#destinations` lists the real ones. |
 | `Shipyrd::Destination::AmbiguousApplication` | The slug is in several of your organizations. `#organizations` lists them; pass `organization_id`. |
 | `Shipyrd::Client::Unauthorized` | Missing, unknown, or an application token. |

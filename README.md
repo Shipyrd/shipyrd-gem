@@ -119,10 +119,10 @@ Bug reports and pull requests are welcome on GitHub at https://github.com/shipyr
 
 ## Releasing a new version
 
-The `bin/release` command will bump the version in the version.rb file, tag it, and push it up to github & rubygems.
+The `bin/release` command will bump the version in the version.rb file, tag it, push it up to GitHub and RubyGems, and create the GitHub release for the tag with notes generated from the merged pull requests. It needs the `gh` CLI, signed in.
 
 ```
-bin/release 0.2.11
+bin/release 0.3.1
 ```
 
 ## Code of Conduct

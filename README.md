@@ -95,6 +95,18 @@ The first three are subclasses of `Shipyrd::Client::Conflict`,
 rescuing the general error still catches them. `Shipyrd::Client#request` is the
 same request for any other API endpoint.
 
+## Who a token belongs to
+
+```ruby
+client = Shipyrd::Client.new(host: "https://api.shipyrd.io", api_key: user_api_token)
+Shipyrd::User.me(client: client)
+# => {"user" => {...}, "organizations" => [{"id", "name", "active_subscription", "admin"}], "billing_url" => "..."}
+```
+
+`GET /me` as JSON: the token's user, their organizations, each with whether it
+has an active subscription, and where to subscribe. Like `Shipyrd::Destination`
+it needs a user's API token, and raises the same `Shipyrd::Client` errors.
+
 ## Development
 
 After checking out the repo, run `bin/setup` to install dependencies. Then, run `bin/test` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.

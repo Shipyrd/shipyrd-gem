@@ -9,6 +9,7 @@ require "json"
 require "logger"
 require "shipyrd/client"
 require "shipyrd/destination"
+require "shipyrd/user"
 require "shipyrd/logger"
 
 module Shipyrd

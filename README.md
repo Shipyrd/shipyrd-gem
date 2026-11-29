@@ -118,7 +118,7 @@ client.deploys("production", application: "shipyrd-web")
 # => {"application" => {...}, "destination" => "production",
 #     "deploys" => [{"id", "version", "status", "performer", "recorded_at",
 #                    "commit_message", "runtime", "compare_url", ...}, ...],
-#     "next_before" => "2026-11-28T16:00:00.000Z"}
+#     "next_before" => "2026-11-28T16:00:00.000000Z", "next_before_id" => 42}
 
 client.deploys("production", application: "shipyrd-web", limit: 5)
 client.deploys("production", application: "shipyrd-web",

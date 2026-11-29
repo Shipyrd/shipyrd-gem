@@ -66,11 +66,12 @@ class TestShipyrdClientHelpers < Minitest::Test
       assert_requested stub
     end
 
-    it "deploys pages back with limit and before" do
-      stub = stub_request(:get, "#{DESTINATION}/deploys?before=2026-11-28T16:00:00.000Z&limit=5")
+    it "deploys pages back with limit and the whole cursor" do
+      stub = stub_request(:get, "#{DESTINATION}/deploys?before=2026-11-28T16:00:00.000000Z&before_id=42&limit=5")
         .to_return(status: 200, body: "{}")
 
-      @client.deploys("production", application: "shipyrd-web", limit: 5, before: "2026-11-28T16:00:00.000Z")
+      @client.deploys("production", application: "shipyrd-web", limit: 5,
+        before: "2026-11-28T16:00:00.000000Z", before_id: 42)
       assert_requested stub
     end
 

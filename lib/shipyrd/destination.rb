@@ -49,9 +49,10 @@ module Shipyrd
       translating_errors { client.request(:get, destination_path, query: query) }
     end
 
-    def deploys(limit: nil, before: nil)
+    def deploys(limit: nil, before: nil, before_id: nil)
       translating_errors do
-        client.request(:get, "#{destination_path}/deploys", query: query(limit: limit, before: before))
+        client.request(:get, "#{destination_path}/deploys",
+          query: query(limit: limit, before: before, before_id: before_id))
       end
     end
 

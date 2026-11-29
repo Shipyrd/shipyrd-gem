@@ -115,24 +115,24 @@ client.destination("production", application: "shipyrd-web")
 
 ```ruby
 client.deploys("production", application: "shipyrd-web")
-# => {"application" => {...}, "destination" => "production", "commit" => nil,
-#     "deploys" => [{"version", "state", "status", "performer", "started_at",
-#                    "finished_at", "duration_seconds", "commit_message", ...}, ...]}
+# => {"application" => {...}, "destination" => "production",
+#     "deploys" => [{"id", "version", "status", "performer", "recorded_at",
+#                    "commit_message", "runtime", "compare_url", ...}, ...],
+#     "next_before" => "2026-11-28T16:00:00.000Z"}
 
-client.deploys("production", application: "shipyrd-web", commit: "abc1234")
-client.deploys("production", application: "shipyrd-web", limit: 5, events: true)
+client.deploys("production", application: "shipyrd-web", limit: 5)
+client.deploys("production", application: "shipyrd-web", before: "2026-11-28T16:00:00.000Z")
 ```
 
-One entry per deploy rather than per Kamal hook: the hooks of a run are collapsed
-into a single entry keyed on its commit, and `events: true` adds them back,
-oldest first, for inspecting a run that got stuck. `state` is `succeeded`,
-`failed`, `in_progress` or `stalled`, so a deploy that is still running is never
-confused with one that died partway.
+A page of the destination's completed deploys, newest first. One row is one
+finished deploy: Shipyrd records a row per Kamal lifecycle hook, and this
+returns the `post-deploy` ones, so a deploy still running or one that never
+finished is not here.
 
-`commit` answers "did this ship here?" — pass seven or more characters of a SHA
-and get the runs that deployed it, or an empty `deploys` for none. Shipyrd keeps
-90 days of history, so an empty answer means "not in that window", not "never".
-Takes the same arguments as `destination` and raises the same errors.
+To page back, pass the `next_before` of the previous page as `before`. It is
+exclusive, so no deploy is returned twice, and it is `nil` on the last page.
+Shipyrd keeps 90 days of history. Takes the same arguments as `destination` and
+raises the same errors.
 
 ## Who a token belongs to
 

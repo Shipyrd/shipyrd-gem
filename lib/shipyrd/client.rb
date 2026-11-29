@@ -150,9 +150,8 @@ module Shipyrd
       destination_for(name, application, organization_id).get
     end
 
-    def deploys(name, application:, organization_id: nil, limit: nil, commit: nil, events: nil)
-      destination_for(name, application, organization_id)
-        .deploys(limit: limit, commit: commit, events: events)
+    def deploys(name, application:, organization_id: nil, limit: nil, before: nil)
+      destination_for(name, application, organization_id).deploys(limit: limit, before: before)
     end
 
     # Locks a destination as the token's user. name nil or "" is the destination

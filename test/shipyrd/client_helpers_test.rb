@@ -52,11 +52,11 @@ class TestShipyrdClientHelpers < Minitest::Test
       assert_requested stub
     end
 
-    it "deploys gets a destination's deploy history" do
+    it "deploys gets a page of a destination's deploy history" do
       history = {
         "destination" => "production",
-        "commit" => nil,
-        "deploys" => [{"version" => "abc1234", "state" => "succeeded"}]
+        "deploys" => [{"version" => "abc1234", "status" => "post-deploy"}],
+        "next_before" => "2026-11-28T16:00:00.000Z"
       }
       stub = stub_request(:get, "#{DESTINATION}/deploys")
         .with(headers: {"Authorization" => "Bearer user-token", "Accept" => "application/json"})
@@ -66,15 +66,15 @@ class TestShipyrdClientHelpers < Minitest::Test
       assert_requested stub
     end
 
-    it "deploys passes limit, commit and events" do
-      stub = stub_request(:get, "#{DESTINATION}/deploys?commit=abc1234&events=true&limit=5")
+    it "deploys pages back with limit and before" do
+      stub = stub_request(:get, "#{DESTINATION}/deploys?before=2026-11-28T16:00:00.000Z&limit=5")
         .to_return(status: 200, body: "{}")
 
-      @client.deploys("production", application: "shipyrd-web", limit: 5, commit: "abc1234", events: true)
+      @client.deploys("production", application: "shipyrd-web", limit: 5, before: "2026-11-28T16:00:00.000Z")
       assert_requested stub
     end
 
-    it "deploys omits the filters it was not given" do
+    it "deploys omits the parameters it was not given" do
       stub = stub_request(:get, "#{DESTINATION}/deploys").to_return(status: 200, body: "{}")
 
       @client.deploys("production", application: "shipyrd-web")

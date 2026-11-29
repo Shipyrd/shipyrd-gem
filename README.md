@@ -125,9 +125,10 @@ client.deploys("production", application: "shipyrd-web", before: "2026-11-28T16:
 ```
 
 A page of the destination's completed deploys, newest first. One row is one
-finished deploy: Shipyrd records a row per Kamal lifecycle hook, and this
+finished deploy: Shipyrd records a row per stage a deploy reports, and this
 returns the `post-deploy` ones, so a deploy still running or one that never
-finished is not here.
+finished is not here. That holds however the deploy was reported — Kamal hooks,
+cURL, GitHub Actions or an error-tracker webhook.
 
 To page back, pass the `next_before` of the previous page as `before`. It is
 exclusive, so no deploy is returned twice, and it is `nil` on the last page.

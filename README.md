@@ -111,6 +111,29 @@ client.destination("production", application: "shipyrd-web")
 `destination` takes the same arguments as `lock_destination` and raises the same
 `Shipyrd::Destination::NotFound` and `AmbiguousApplication`.
 
+## Deploy history
+
+```ruby
+client.deploys("production", application: "shipyrd-web")
+# => {"application" => {...}, "destination" => "production", "commit" => nil,
+#     "deploys" => [{"version", "state", "status", "performer", "started_at",
+#                    "finished_at", "duration_seconds", "commit_message", ...}, ...]}
+
+client.deploys("production", application: "shipyrd-web", commit: "abc1234")
+client.deploys("production", application: "shipyrd-web", limit: 5, events: true)
+```
+
+One entry per deploy rather than per Kamal hook: the hooks of a run are collapsed
+into a single entry keyed on its commit, and `events: true` adds them back,
+oldest first, for inspecting a run that got stuck. `state` is `succeeded`,
+`failed`, `in_progress` or `stalled`, so a deploy that is still running is never
+confused with one that died partway.
+
+`commit` answers "did this ship here?" — pass seven or more characters of a SHA
+and get the runs that deployed it, or an empty `deploys` for none. Shipyrd keeps
+90 days of history, so an empty answer means "not in that window", not "never".
+Takes the same arguments as `destination` and raises the same errors.
+
 ## Who a token belongs to
 
 ```ruby

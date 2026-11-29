@@ -49,6 +49,12 @@ module Shipyrd
       translating_errors { client.request(:get, destination_path, query: query) }
     end
 
+    def deploys(limit: nil, commit: nil, events: nil)
+      translating_errors do
+        client.request(:get, "#{destination_path}/deploys", query: query(limit: limit, commit: commit, events: events))
+      end
+    end
+
     # Locks the destination as the client's user, so nobody else can deploy it.
     # Returns the destination's state as a Hash. Your own lock again is a no-op;
     # someone else's raises LockHeld.
@@ -68,8 +74,9 @@ module Shipyrd
       translating_errors { client.request(method, "#{destination_path}/#{action}", query: query) }
     end
 
-    def query
-      organization_id ? {organization_id: organization_id} : {}
+    def query(**extra)
+      base = organization_id ? {organization_id: organization_id} : {}
+      base.merge(extra.compact)
     end
 
     # Told apart by what the body carries: a held lock says who holds it, an

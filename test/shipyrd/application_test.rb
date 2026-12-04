@@ -12,12 +12,12 @@ class TestShipyrdApplication < Minitest::Test
     end
 
     def create(**options)
-      Shipyrd::Application.create(name: "Billing", client: @client, **options)
+      Shipyrd::Application.create(name: "Billing", organization_id: 7, client: @client, **options)
     end
 
-    it "posts only what was given and returns the new application" do
+    it "posts the application to its organization, only what was given, and returns it" do
       stub = stub_request(:post, URL)
-        .with(body: {"application" => {"name" => "Billing", "repository_url" => "https://github.com/acme/billing"}},
+        .with(body: {"organization_id" => 7, "application" => {"name" => "Billing", "repository_url" => "https://github.com/acme/billing"}},
           headers: {"Authorization" => "Bearer user-token", "Content-Type" => "application/json"})
         .to_return(status: 201, body: {"slug" => "billing"}.to_json)
 
@@ -25,31 +25,33 @@ class TestShipyrdApplication < Minitest::Test
       assert_requested stub
     end
 
-    it "a user in several organizations is OrganizationRequired, listing them" do
-      stub_request(:post, URL).to_return(status: 422, body: {
-        "error" => "You belong to more than one organization. Pass organization_id.",
-        "organizations" => [{"id" => 3, "name" => "Acme"}, {"id" => 7, "name" => "Side project"}]
-      }.to_json)
-
-      error = assert_raises(Shipyrd::Application::OrganizationRequired) { create }
-      assert_equal([3, 7], error.organizations.map { |organization| organization["id"] })
+    it "requires organization_id" do
+      assert_raises(ArgumentError) { Shipyrd::Application.create(name: "Billing", client: @client) }
     end
 
-    it "an application Shipyrd will not save is Invalid, with its sentence and errors" do
+    it "an application Shipyrd will not save is Invalid, with its errors in a sentence" do
       stub_request(:post, URL).to_return(status: 422, body: {
-        "error" => "Slug has already been taken", "errors" => {"slug" => ["has already been taken"]}
+        "slug" => ["has already been taken"], "repository_url" => ["is invalid"]
       }.to_json)
 
-      error = assert_raises(Shipyrd::Application::Invalid) { create(slug: "billing") }
-      assert_equal "Slug has already been taken", error.message
-      assert_equal({"slug" => ["has already been taken"]}, error.errors)
+      error = assert_raises(Shipyrd::Client::Invalid) { create(slug: "billing") }
+      assert_kind_of Shipyrd::Client::UnprocessableEntity, error
+      assert_equal "Slug has already been taken, Repository url is invalid", error.message
+      assert_equal({"slug" => ["has already been taken"], "repository_url" => ["is invalid"]}, error.errors)
     end
 
-    it "any other 422 stays an UnprocessableEntity" do
-      stub_request(:post, URL).to_return(status: 422, body: {"error" => "nope"}.to_json)
+    it "a 422 without errors still says what happened" do
+      stub_request(:post, URL).to_return(status: 422, body: "")
 
-      error = assert_raises(Shipyrd::Client::UnprocessableEntity) { create }
-      refute_kind_of Shipyrd::Application::Invalid, error
+      error = assert_raises(Shipyrd::Client::Invalid) { create }
+      assert_equal "Shipyrd responded 422", error.message
+      assert_equal({}, error.errors)
+    end
+
+    it "an organization the user is not in is NotFound" do
+      stub_request(:post, URL).to_return(status: 404, body: {"error" => "Not found"}.to_json)
+
+      assert_raises(Shipyrd::Client::NotFound) { create }
     end
 
     it "other failures come through as the client raised them" do

@@ -55,6 +55,18 @@ module Shipyrd
     # 422
     class UnprocessableEntity < Error; end
 
+    # A 422 from a create: what Shipyrd would not save. #errors is Shipyrd's
+    # answer, by attribute, e.g. {"slug" => ["has already been taken"]}, and the
+    # message puts it in a sentence.
+    class Invalid < UnprocessableEntity
+      def initialize(status: nil, body: {})
+        problems = body.flat_map { |attribute, messages| Array(messages).map { |message| "#{attribute.to_s.tr("_", " ").capitalize} #{message}" } }
+        super(problems.empty? ? nil : problems.join(", "), status: status, body: body)
+      end
+
+      def errors = body
+    end
+
     class RateLimited < Error; end
 
     # A 5xx, a timeout, or no connection at all.
@@ -164,13 +176,11 @@ module Shipyrd
       destination_for(name, application, organization_id).unlock
     end
 
-    # Creates an application, with any destinations given as [{name:, branch:}].
-    # organization_id is needed when the user belongs to more than one
-    # organization. See Shipyrd::Application.create.
-    def create_application(name:, slug: nil, repository_url: nil, organization_id: nil, destinations: [])
+    # Creates an application in one of your organizations. See
+    # Shipyrd::Application.create.
+    def create_application(name:, organization_id:, slug: nil, repository_url: nil)
       Shipyrd::Application.create(
-        name: name, slug: slug, repository_url: repository_url,
-        organization_id: organization_id, destinations: destinations, client: self
+        name: name, organization_id: organization_id, slug: slug, repository_url: repository_url, client: self
       )
     end
 

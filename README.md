@@ -114,26 +114,27 @@ client.destination("production", application: "shipyrd-web")
 ## Creating applications and destinations
 
 ```ruby
-client.create_application(name: "Billing", repository_url: "https://github.com/acme/billing",
-  destinations: [{name: "production", branch: "main"}, {name: "staging"}])
-# => {"id", "slug", "name", "organization" => {"id", "name"}, "destinations", "setup_url", ...}
-client.create_application(name: "Billing", organization_id: 7)
+client.create_application(name: "Billing", organization_id: 7, repository_url: "https://github.com/acme/billing")
+# => {"id", "slug", "name", "organization" => {"id", "name"}, "destinations" => [], "setup_url", ...}
 
 client.create_destination("staging", application: "billing", branch: "develop")
 # => {"name", "branch", "locked", ...}
+client.create_destination(nil, application: "billing")   # the default destination
 ```
 
-`create_application` puts the application in your only organization. If you
-belong to more than one, pass `organization_id`; without it you get
-`Shipyrd::Application::OrganizationRequired`, whose `#organizations` lists them.
-The answer never includes the application's deploy token: `setup_url` is the page
-that shows it. A slug that is taken, or anything else Shipyrd will not save,
-raises `Shipyrd::Application::Invalid`, with Shipyrd's sentence as its message
-and `#errors` by attribute.
+`create_application` needs the `organization_id` to create it in; `client.me`
+lists your organizations. An organization you are not in raises
+`Shipyrd::Client::NotFound`. The answer never includes the application's deploy
+token: `setup_url` is the page that shows it. Destinations are created
+separately, with `create_destination`.
 
 `create_destination` takes the same arguments as `destination`, plus `branch` and
-`url`. A name the application already has raises `Shipyrd::Destination::Invalid`,
-whose `#destinations` lists the ones that exist.
+`url`. A `nil`, blank or `"default"` name creates the default destination.
+
+Anything Shipyrd will not save, such as a taken slug or a name the application
+already has, raises `Shipyrd::Client::Invalid`. Its `#errors` is Shipyrd's
+answer by attribute, e.g. `{"slug" => ["has already been taken"]}`, and its
+message puts that in a sentence.
 
 Neither is retried. If an answer is lost, look before trying again, or you may
 get `Invalid` for something that was in fact created.

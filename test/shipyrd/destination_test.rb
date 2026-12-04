@@ -53,33 +53,44 @@ class TestShipyrdDestination < Minitest::Test
       assert_requested stub
     end
 
-    it "creates a blank destination as default" do
-      stub = stub_request(:post, "#{HOST}/applications/shipyrd-web/destinations")
-        .with(body: {"destination" => {"name" => "default"}})
-        .to_return(status: 201, body: "{}")
+    it "creates the default destination by sending no name, however it was named" do
+      [nil, "", "default"].each do |name|
+        stub = stub_request(:post, "#{HOST}/applications/shipyrd-web/destinations")
+          .with(body: {"destination" => {}})
+          .to_return(status: 201, body: "{}")
 
-      destination(nil).create
+        destination(name).create
+        assert_requested stub
+        WebMock.reset!
+      end
+    end
+
+    it "passes organization_id when given, to narrow a slug" do
+      stub = stub_request(:post, "#{HOST}/applications/shipyrd-web/destinations?organization_id=7").to_return(status: 201, body: "{}")
+
+      destination(organization_id: 7).create
       assert_requested stub
     end
 
-    it "a name the application already has is Invalid, with the ones that exist" do
-      stub_request(:post, "#{HOST}/applications/shipyrd-web/destinations").to_return(status: 422, body: {
-        "error" => "Web already has a destination named production.", "destinations" => ["production"]
-      }.to_json)
+    it "a name the application already has is Invalid, with its errors in a sentence" do
+      stub_request(:post, "#{HOST}/applications/shipyrd-web/destinations").to_return(status: 422, body: {"name" => ["has already been taken"]}.to_json)
 
-      error = assert_raises(Shipyrd::Destination::Invalid) { destination.create }
-      assert_equal "Web already has a destination named production.", error.message
-      assert_equal ["production"], error.destinations
-      assert_equal({}, error.errors)
+      error = assert_raises(Shipyrd::Client::Invalid) { destination.create }
+      assert_equal "Name has already been taken", error.message
+      assert_equal({"name" => ["has already been taken"]}, error.errors)
     end
 
-    it "a destination Shipyrd will not save is Invalid, by attribute" do
-      stub_request(:post, "#{HOST}/applications/shipyrd-web/destinations").to_return(status: 422, body: {
-        "error" => "Name is too long", "errors" => {"name" => ["is too long"]}
-      }.to_json)
+    it "an ambiguous slug on create is still AmbiguousApplication" do
+      stub_request(:post, "#{HOST}/applications/shipyrd-web/destinations").to_return(status: 422, body: {"organizations" => [{"id" => 3}]}.to_json)
 
-      error = assert_raises(Shipyrd::Destination::Invalid) { destination.create }
-      assert_equal({"name" => ["is too long"]}, error.errors)
+      error = assert_raises(Shipyrd::Destination::AmbiguousApplication) { destination.create }
+      refute_kind_of Shipyrd::Client::Invalid, error
+    end
+
+    it "an unknown application on create is NotFound" do
+      stub_request(:post, "#{HOST}/applications/shipyrd-web/destinations").to_return(status: 404, body: {"error" => "Not found"}.to_json)
+
+      assert_raises(Shipyrd::Destination::NotFound) { destination.create }
     end
 
     it "calls a blank destination default" do

@@ -33,14 +33,6 @@ module Shipyrd
       def destinations = body["destinations"]
     end
 
-    # Creating a destination the application already has, or one Shipyrd will not
-    # save. #destinations lists the ones that exist; #errors is by attribute.
-    class Invalid < Shipyrd::Client::UnprocessableEntity
-      def destinations = body["destinations"]
-
-      def errors = body["errors"] || {}
-    end
-
     attr_reader :application, :name, :organization_id, :client
 
     # application is the application's slug (or its id). name is the destination's; nil or ""
@@ -70,14 +62,19 @@ module Shipyrd
       change_lock(:delete, "unlock")
     end
 
-    # Creates the destination on the application. Returns its state as a Hash. A
-    # name the application already has raises Invalid.
+    # Creates the destination on the application. The default destination is
+    # created by sending no name. Returns its state as a Hash. A name the
+    # application already has raises Shipyrd::Client::Invalid.
     def create(branch: nil, url: nil)
-      attributes = {name: path_name, branch: branch, url: url}.compact
+      attributes = {name: (path_name unless path_name == "default"), branch: branch, url: url}.compact
 
       translating_errors do
         client.request(:post, collection_path, query: query, body: {destination: attributes})
       end
+    rescue AmbiguousApplication
+      raise
+    rescue Shipyrd::Client::UnprocessableEntity => e
+      raise Shipyrd::Client::Invalid.new(status: e.status, body: e.body)
     end
 
     private
@@ -100,7 +97,6 @@ module Shipyrd
       raise
     rescue Shipyrd::Client::UnprocessableEntity => e
       raise AmbiguousApplication.new(status: e.status, body: e.body) if e.body.key?("organizations")
-      raise Invalid.new(status: e.status, body: e.body) if e.body.key?("destinations") || e.body.key?("errors")
 
       raise
     rescue Shipyrd::Client::NotFound => e

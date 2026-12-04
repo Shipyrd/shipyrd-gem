@@ -21,4 +21,4 @@ gem "rubocop-performance"
 gem "simplecov"
 gem "undercover"
 
-gem "webmock", "~> 3.23"
+gem "webmock", "~> 4.0"

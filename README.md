@@ -111,6 +111,28 @@ client.destination("production", application: "shipyrd-web")
 `destination` takes the same arguments as `lock_destination` and raises the same
 `Shipyrd::Destination::NotFound` and `AmbiguousApplication`.
 
+## Deploy history
+
+```ruby
+client.deploys("production", application: "shipyrd-web")
+# => [{"id", "version", "status", "performer", "recorded_at", "commit_message",
+#      "service_version", "hosts", "command", "destination", "role", "runtime",
+#      "created_at", "updated_at", "url"}, ...]
+
+client.deploys("production", application: "shipyrd-web", per_page: 50)
+client.deploys("production", application: "shipyrd-web", page: 2)
+```
+
+A page of the destination's completed deploys, newest first, as a list. One
+entry is one finished deploy: Shipyrd records a row per stage a deploy reports,
+and this returns the `post-deploy` ones, so a deploy still running or one that
+never finished is not here. That holds however the deploy was reported — Kamal
+hooks, cURL, GitHub Actions or an error-tracker webhook.
+
+`per_page` defaults to 30 and is capped at 100; `page` defaults to 1. A page
+past the end comes back empty. Shipyrd keeps 90 days of history. Takes the same
+arguments as `destination` and raises the same errors.
+
 ## Creating applications and destinations
 
 ```ruby

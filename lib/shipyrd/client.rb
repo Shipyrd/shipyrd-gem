@@ -168,6 +168,10 @@ module Shipyrd
       destination_for(name, application, organization_id).get
     end
 
+    def deploys(name, application:, organization_id: nil, page: nil, per_page: nil)
+      destination_for(name, application, organization_id).deploys(page: page, per_page: per_page)
+    end
+
     # Locks a destination as the token's user. name nil or "" is the destination
     # with a blank name; application is the slug or id; organization_id is only
     # needed when the slug is in several of the user's organizations. Returns the

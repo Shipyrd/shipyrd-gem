@@ -52,6 +52,51 @@ class TestShipyrdClientHelpers < Minitest::Test
       assert_requested stub
     end
 
+    it "deploys gets a page of a destination's deploy history" do
+      page = [{"id" => 28, "version" => "abc1234", "status" => "post-deploy"}]
+      stub = stub_request(:get, "#{DESTINATION}/deploys")
+        .with(headers: {"Authorization" => "Bearer user-token", "Accept" => "application/json"})
+        .to_return(status: 200, body: page.to_json)
+
+      assert_equal page, @client.deploys("production", application: "shipyrd-web")
+      assert_requested stub
+    end
+
+    it "deploys pages with page and per_page" do
+      stub = stub_request(:get, "#{DESTINATION}/deploys?page=2&per_page=50").to_return(status: 200, body: "[]")
+
+      @client.deploys("production", application: "shipyrd-web", page: 2, per_page: 50)
+      assert_requested stub
+    end
+
+    it "deploys omits the parameters it was not given" do
+      stub = stub_request(:get, "#{DESTINATION}/deploys").to_return(status: 200, body: "[]")
+
+      @client.deploys("production", application: "shipyrd-web")
+      assert_requested stub
+    end
+
+    it "deploys passes organization_id, and nil names the blank destination" do
+      stub = stub_request(:get, "#{HOST}/applications/shipyrd-web/destinations/default/deploys?organization_id=7&per_page=2")
+        .to_return(status: 200, body: "[]")
+
+      @client.deploys(nil, application: "shipyrd-web", organization_id: 7, per_page: 2)
+      assert_requested stub
+    end
+
+    it "deploys translates an unknown destination and an ambiguous slug" do
+      stub_request(:get, "#{DESTINATION}/deploys")
+        .to_return(status: 404, body: {"error" => "Not found", "destinations" => ["staging"]}.to_json)
+
+      error = assert_raises(Shipyrd::Destination::NotFound) { @client.deploys("production", application: "shipyrd-web") }
+      assert_equal ["staging"], error.destinations
+
+      stub_request(:get, "#{DESTINATION}/deploys")
+        .to_return(status: 422, body: {"organizations" => [{"id" => 3}]}.to_json)
+
+      assert_raises(Shipyrd::Destination::AmbiguousApplication) { @client.deploys("production", application: "shipyrd-web") }
+    end
+
     it "an unknown destination raises Destination::NotFound with the real ones" do
       stub_request(:get, DESTINATION).to_return(status: 404, body: {"error" => "Not found", "destinations" => ["staging"]}.to_json)
 

@@ -95,5 +95,30 @@ class TestShipyrdClientHelpers < Minitest::Test
       error = assert_raises(Shipyrd::Destination::LockHeld) { @client.lock_destination("production", application: "shipyrd-web") }
       assert_equal "grace", error.locked_by
     end
+
+    it "create_application posts the application with its destinations" do
+      created = {"slug" => "billing", "setup_url" => "https://app.shipyrd.test/applications/9/setup"}
+      stub = stub_request(:post, "#{HOST}/applications")
+        .with(body: {
+          "organization_id" => 7,
+          "application" => {"name" => "Billing", "destinations_attributes" => [{"name" => "production", "branch" => "main"}]}
+        })
+        .to_return(status: 201, body: created.to_json)
+
+      result = @client.create_application(name: "Billing", organization_id: 7, destinations: [{name: "production", branch: "main"}])
+
+      assert_equal created, result
+      assert_requested stub
+    end
+
+    it "create_destination posts to the application's destinations" do
+      stub = stub_request(:post, "#{HOST}/applications/shipyrd-web/destinations?organization_id=7")
+        .with(body: {"destination" => {"name" => "staging", "branch" => "develop"}})
+        .to_return(status: 201, body: {"name" => "staging"}.to_json)
+
+      assert_equal({"name" => "staging"},
+        @client.create_destination("staging", application: "shipyrd-web", organization_id: 7, branch: "develop"))
+      assert_requested stub
+    end
   end
 end

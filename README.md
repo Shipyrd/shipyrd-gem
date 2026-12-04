@@ -111,6 +111,33 @@ client.destination("production", application: "shipyrd-web")
 `destination` takes the same arguments as `lock_destination` and raises the same
 `Shipyrd::Destination::NotFound` and `AmbiguousApplication`.
 
+## Creating applications and destinations
+
+```ruby
+client.create_application(name: "Billing", repository_url: "https://github.com/acme/billing",
+  destinations: [{name: "production", branch: "main"}, {name: "staging"}])
+# => {"id", "slug", "name", "organization" => {"id", "name"}, "destinations", "setup_url", ...}
+client.create_application(name: "Billing", organization_id: 7)
+
+client.create_destination("staging", application: "billing", branch: "develop")
+# => {"name", "branch", "locked", ...}
+```
+
+`create_application` puts the application in your only organization. If you
+belong to more than one, pass `organization_id`; without it you get
+`Shipyrd::Application::OrganizationRequired`, whose `#organizations` lists them.
+The answer never includes the application's deploy token: `setup_url` is the page
+that shows it. A slug that is taken, or anything else Shipyrd will not save,
+raises `Shipyrd::Application::Invalid`, with Shipyrd's sentence as its message
+and `#errors` by attribute.
+
+`create_destination` takes the same arguments as `destination`, plus `branch` and
+`url`. A name the application already has raises `Shipyrd::Destination::Invalid`,
+whose `#destinations` lists the ones that exist.
+
+Neither is retried. If an answer is lost, look before trying again, or you may
+get `Invalid` for something that was in fact created.
+
 ## Who a token belongs to
 
 ```ruby

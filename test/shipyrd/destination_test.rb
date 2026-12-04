@@ -44,6 +44,44 @@ class TestShipyrdDestination < Minitest::Test
       assert_requested stub
     end
 
+    it "creates with a POST to the application's destinations, sending only what was given" do
+      stub = stub_request(:post, "#{HOST}/applications/shipyrd-web/destinations")
+        .with(body: {"destination" => {"name" => "production", "url" => "https://example.com"}})
+        .to_return(status: 201, body: STATE.to_json)
+
+      assert_equal STATE, destination.create(url: "https://example.com")
+      assert_requested stub
+    end
+
+    it "creates a blank destination as default" do
+      stub = stub_request(:post, "#{HOST}/applications/shipyrd-web/destinations")
+        .with(body: {"destination" => {"name" => "default"}})
+        .to_return(status: 201, body: "{}")
+
+      destination(nil).create
+      assert_requested stub
+    end
+
+    it "a name the application already has is Invalid, with the ones that exist" do
+      stub_request(:post, "#{HOST}/applications/shipyrd-web/destinations").to_return(status: 422, body: {
+        "error" => "Web already has a destination named production.", "destinations" => ["production"]
+      }.to_json)
+
+      error = assert_raises(Shipyrd::Destination::Invalid) { destination.create }
+      assert_equal "Web already has a destination named production.", error.message
+      assert_equal ["production"], error.destinations
+      assert_equal({}, error.errors)
+    end
+
+    it "a destination Shipyrd will not save is Invalid, by attribute" do
+      stub_request(:post, "#{HOST}/applications/shipyrd-web/destinations").to_return(status: 422, body: {
+        "error" => "Name is too long", "errors" => {"name" => ["is too long"]}
+      }.to_json)
+
+      error = assert_raises(Shipyrd::Destination::Invalid) { destination.create }
+      assert_equal({"name" => ["is too long"]}, error.errors)
+    end
+
     it "calls a blank destination default" do
       [nil, ""].each do |name|
         stub = stub_request(:put, "#{HOST}/applications/shipyrd-web/destinations/default/lock").to_return(status: 200, body: "{}")

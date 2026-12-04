@@ -136,8 +136,10 @@ already has, raises `Shipyrd::Client::Invalid`. Its `#errors` is Shipyrd's
 answer by attribute, e.g. `{"slug" => ["has already been taken"]}`, and its
 message puts that in a sentence.
 
-Neither is retried. If an answer is lost, look before trying again, or you may
-get `Invalid` for something that was in fact created.
+Neither is retried. If an answer is lost, check `client.applications` before
+trying again: retrying `create_application` without a `slug` creates a second
+application (`billing-2`), and retrying with a slug or a destination name raises
+`Invalid` for something that was in fact created.
 
 ## Who a token belongs to
 

@@ -59,8 +59,14 @@ module Shipyrd
     # answer, by attribute, e.g. {"slug" => ["has already been taken"]}, and the
     # message puts it in a sentence.
     class Invalid < UnprocessableEntity
+      WHOLE_RECORD = %w[base error].freeze
+
       def initialize(status: nil, body: {})
-        problems = body.flat_map { |attribute, messages| Array(messages).map { |message| "#{attribute.to_s.tr("_", " ").capitalize} #{message}" } }
+        problems = body.flat_map do |attribute, messages|
+          next Array(messages) if WHOLE_RECORD.include?(attribute.to_s)
+
+          Array(messages).map { |message| "#{attribute.to_s.tr("_", " ").capitalize} #{message}" }
+        end
         super(problems.empty? ? nil : problems.join(", "), status: status, body: body)
       end
 
@@ -176,15 +182,12 @@ module Shipyrd
       destination_for(name, application, organization_id).unlock
     end
 
-    # Creates an application in one of your organizations. See
-    # Shipyrd::Application.create.
     def create_application(name:, organization_id:, slug: nil, repository_url: nil)
       Shipyrd::Application.create(
         name: name, organization_id: organization_id, slug: slug, repository_url: repository_url, client: self
       )
     end
 
-    # Creates a destination on an application. See Shipyrd::Destination#create.
     def create_destination(name, application:, organization_id: nil, branch: nil, url: nil)
       destination_for(name, application, organization_id).create(branch: branch, url: url)
     end

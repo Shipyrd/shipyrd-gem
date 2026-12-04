@@ -97,6 +97,23 @@ class TestShipyrdRequest < Minitest::Test
       @client.request(:put, "/api/me")
     end
 
+    it "sends a body as JSON, saying so" do
+      stub = stub_request(:post, URL)
+        .with(body: {"application" => {"name" => "Billing"}}, headers: {"Content-Type" => "application/json"})
+        .to_return(status: 201, body: "{}")
+
+      @client.request(:post, "/api/me", body: {application: {name: "Billing"}})
+      assert_requested stub
+    end
+
+    it "sends no body or content type without one" do
+      stub = stub_request(:get, URL).with { |request| request.body.to_s.empty? && !request.headers.key?("Content-Type") }
+        .to_return(status: 200, body: "{}")
+
+      @client.request(:get, "/api/me")
+      assert_requested stub
+    end
+
     it "a timeout is Unavailable" do
       stub_request(:get, URL).to_timeout
 

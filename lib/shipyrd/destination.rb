@@ -62,6 +62,21 @@ module Shipyrd
       change_lock(:delete, "unlock")
     end
 
+    # Creates the destination on the application. The default destination is
+    # created by sending no name. Returns its state as a Hash. A name the
+    # application already has raises Shipyrd::Client::Invalid.
+    def create(branch: nil, url: nil)
+      attributes = {name: (path_name unless path_name == "default"), branch: branch, url: url}.compact
+
+      translating_errors do
+        client.request(:post, collection_path, query: query, body: {destination: attributes})
+      end
+    rescue AmbiguousApplication
+      raise
+    rescue Shipyrd::Client::UnprocessableEntity => e
+      raise Shipyrd::Client::Invalid.new(status: e.status, body: e.body)
+    end
+
     private
 
     def change_lock(method, action)
@@ -89,7 +104,11 @@ module Shipyrd
     end
 
     def destination_path
-      "/applications/#{escape(application)}/destinations/#{escape(path_name)}"
+      "#{collection_path}/#{escape(path_name)}"
+    end
+
+    def collection_path
+      "/applications/#{escape(application)}/destinations"
     end
 
     # The API names the blank destination "default".

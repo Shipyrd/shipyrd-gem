@@ -111,6 +111,36 @@ client.destination("production", application: "shipyrd-web")
 `destination` takes the same arguments as `lock_destination` and raises the same
 `Shipyrd::Destination::NotFound` and `AmbiguousApplication`.
 
+## Creating applications and destinations
+
+```ruby
+client.create_application(name: "Billing", organization_id: 7, repository_url: "https://github.com/acme/billing")
+# => {"id", "slug", "name", "organization" => {"id", "name"}, "destinations" => [], "setup_url", ...}
+
+client.create_destination("staging", application: "billing", branch: "develop")
+# => {"name", "branch", "locked", ...}
+client.create_destination(nil, application: "billing")   # the default destination
+```
+
+`create_application` needs the `organization_id` to create it in; `client.me`
+lists your organizations. An organization you are not in raises
+`Shipyrd::Client::NotFound`. The answer never includes the application's deploy
+token: `setup_url` is the page that shows it. Destinations are created
+separately, with `create_destination`.
+
+`create_destination` takes the same arguments as `destination`, plus `branch` and
+`url`. A `nil`, blank or `"default"` name creates the default destination.
+
+Anything Shipyrd will not save, such as a taken slug or a name the application
+already has, raises `Shipyrd::Client::Invalid`. Its `#errors` is Shipyrd's
+answer by attribute, e.g. `{"slug" => ["has already been taken"]}`, and its
+message puts that in a sentence.
+
+Neither is retried. If an answer is lost, check `client.applications` before
+trying again: retrying `create_application` without a `slug` creates a second
+application (`billing-2`), and retrying with a slug or a destination name raises
+`Invalid` for something that was in fact created.
+
 ## Who a token belongs to
 
 ```ruby

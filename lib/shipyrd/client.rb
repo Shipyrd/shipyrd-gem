@@ -55,6 +55,24 @@ module Shipyrd
     # 422
     class UnprocessableEntity < Error; end
 
+    # A 422 from a create: what Shipyrd would not save. #errors is Shipyrd's
+    # answer, by attribute, e.g. {"slug" => ["has already been taken"]}, and the
+    # message puts it in a sentence.
+    class Invalid < UnprocessableEntity
+      WHOLE_RECORD = %w[base error].freeze
+
+      def initialize(status: nil, body: {})
+        problems = body.flat_map do |attribute, messages|
+          next Array(messages) if WHOLE_RECORD.include?(attribute.to_s)
+
+          Array(messages).map { |message| "#{attribute.to_s.tr("_", " ").capitalize} #{message}" }
+        end
+        super(problems.empty? ? nil : problems.join(", "), status: status, body: body)
+      end
+
+      def errors = body
+    end
+
     class RateLimited < Error; end
 
     # A 5xx, a timeout, or no connection at all.
@@ -164,17 +182,28 @@ module Shipyrd
       destination_for(name, application, organization_id).unlock
     end
 
+    def create_application(name:, organization_id:, slug: nil, repository_url: nil)
+      Shipyrd::Application.create(
+        name: name, organization_id: organization_id, slug: slug, repository_url: repository_url, client: self
+      )
+    end
+
+    def create_destination(name, application:, organization_id: nil, branch: nil, url: nil)
+      destination_for(name, application, organization_id).create(branch: branch, url: url)
+    end
+
     # Sends one request to the Shipyrd API as the holder of api_key, always over
     # https, and returns the JSON object it answers with. method is a symbol, such
-    # as :get, :put or :delete; path is the path from the host, already escaped.
-    # A failure raises one of the errors above.
-    def request(method, path, query: {})
+    # as :get, :post, :put or :delete; path is the path from the host, already
+    # escaped; body, when given, is sent as JSON. A failure raises one of the
+    # errors above.
+    def request(method, path, query: {}, body: nil)
       raise ArgumentError, "an API key is required" unless api_key
 
       uri = URI("#{host}#{path}")
       uri.query = URI.encode_www_form(query) unless query.empty?
 
-      read(perform(method, uri))
+      read(perform(method, uri, body))
     end
 
     def env
@@ -230,7 +259,7 @@ module Shipyrd
       Shipyrd::Destination.new(application: application, name: name, organization_id: organization_id, client: self)
     end
 
-    def perform(method, uri)
+    def perform(method, uri, body = nil)
       http = Net::HTTP.new(uri.host, uri.port)
       http.use_ssl = true
       http.open_timeout = 5
@@ -240,10 +269,10 @@ module Shipyrd
       # once after a lost response. Replaying an unlock could clear a lock someone
       # took after the first one landed, so a failure goes to the caller instead.
       http.max_retries = 0
-      http.send_request(method.to_s.upcase, uri.request_uri, nil, {
-        "Accept" => "application/json",
-        "Authorization" => "Bearer #{api_key}"
-      })
+      headers = {"Accept" => "application/json", "Authorization" => "Bearer #{api_key}"}
+      headers["Content-Type"] = "application/json" if body
+
+      http.send_request(method.to_s.upcase, uri.request_uri, body && JSON.generate(body), headers)
     rescue *NETWORK_ERRORS => e
       raise Unavailable, "Shipyrd could not be reached: #{e.class}"
     end
